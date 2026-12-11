@@ -88,3 +88,20 @@ td.nowrap { white-space: nowrap; }
   header.bar { flex-wrap: wrap; row-gap: 0.5rem; }
   header.bar .who { display: none; }
 }
+/* Pipeline board: one column per stage, scrolls sideways on phones. */
+main.wide { max-width: none; }
+.board { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 1rem; scroll-snap-type: x mandatory; }
+.column {
+  flex: 0 0 260px;
+  background: #f0ede6;
+  border-radius: 8px;
+  padding: 0.75rem;
+  scroll-snap-align: start;
+}
+.column h2 { font-size: 1rem; margin: 0; }
+.column .meta { font-size: 0.85rem; color: var(--grey); margin: 0.15rem 0 0.75rem; }
+.column ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.lead-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 6px; padding: 0.6rem; }
+.lead-card strong { display: block; }
+.lead-card .small { font-size: 0.85rem; color: var(--grey); }
+@media (max-width: 600px) { .column { flex-basis: 85vw; } }

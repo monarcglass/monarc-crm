@@ -39,3 +39,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | --- | --- | --- |
 | 1 | Director logs in with two-factor and adds one user per role | Done |
 | 2 | Sales adds a company and its contacts | Done (jobs are linked by test data until Step 11 adds job screens) |
+| 3 | Sales logs a new enquiry with its source | Done |

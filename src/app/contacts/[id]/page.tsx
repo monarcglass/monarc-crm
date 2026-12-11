@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { getContact } from "@/modules/contacts/service";
+import { can } from "@/modules/auth/permissions";
 import { contactHistory } from "@/modules/contacts/history";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
@@ -15,7 +16,12 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     <>
       <AppHeader user={user} />
       <main>
-        <h1>{contact.firstName} {contact.lastName}</h1>
+        <div className="toolbar">
+          <h1>{contact.firstName} {contact.lastName}</h1>
+          {(can(user.role, "leads.manage") || can(user.role, "leads.all")) && (
+            <Link className="button" href={`/leads/new?contactId=${contact.id}`}>Log enquiry</Link>
+          )}
+        </div>
         <div className="card">
           <dl className="details">
             {contact.role && (<><dt>Role</dt><dd>{contact.role}</dd></>)}

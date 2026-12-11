@@ -32,18 +32,21 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  leads        Lead[]
 }
 
 // Dropdown lists the director can edit in settings (docs/build-guide.md, "Phase 1 fields").
 // `key` is fixed so code can rely on it (e.g. BUILDER); `label` is what people see and can change.
 model ListOption {
-  id        String    @id @default(cuid())
-  list      String // e.g. "company_type"
-  key       String
-  label     String
-  sortOrder Int       @default(0)
-  active    Boolean   @default(true)
-  companies Company[]
+  id            String    @id @default(cuid())
+  list          String // e.g. "company_type"
+  key           String
+  label         String
+  sortOrder     Int       @default(0)
+  active        Boolean   @default(true)
+  companies     Company[]
+  leadsBySource Lead[]    @relation("LeadSource")
+  leadsByStage  Lead[]    @relation("LeadStage")
 
   @@unique([list, key])
 }
@@ -59,6 +62,7 @@ model Company {
   notes        String?
   contacts     Contact[]
   jobs         Job[]
+  leads        Lead[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -75,6 +79,7 @@ model Contact {
   companyId String?
   company   Company?     @relation(fields: [companyId], references: [id])
   jobs      JobContact[]
+  leads     Lead[]
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -101,4 +106,28 @@ model JobContact {
   createdAt DateTime @default(now())
 
   @@id([jobId, contactId])
+}
+
+// An enquiry, tracked through the pipeline stages to Won or Lost.
+model Lead {
+  id                  String     @id @default(cuid())
+  contactId           String
+  contact             Contact    @relation(fields: [contactId], references: [id])
+  // The contact's company when the lead was logged, so history stays right if they move.
+  companyId           String?
+  company             Company?   @relation(fields: [companyId], references: [id])
+  sourceId            String
+  source              ListOption @relation("LeadSource", fields: [sourceId], references: [id])
+  stageId             String
+  stage               ListOption @relation("LeadStage", fields: [stageId], references: [id])
+  ownerId             String
+  owner               User       @relation(fields: [ownerId], references: [id])
+  estimatedValueCents Int? // AUD ex GST, in cents
+  nextActionDate      DateTime?  @db.Date
+  notes               String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@index([stageId])
+  @@index([ownerId])
 }

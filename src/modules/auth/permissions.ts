@@ -1,13 +1,19 @@
 import type { Role } from "@prisma/client";
 
 // Every permission in the app. Add new ones here as later user stories need them.
-export const PERMISSIONS = ["settings.manage", "contacts.view", "contacts.manage"] as const;
+export const PERMISSIONS = [
+  "settings.manage",
+  "contacts.view",
+  "contacts.manage",
+  "leads.manage", // log and work on leads they own
+  "leads.all", // see every lead and choose its owner
+] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // Permissions are per role, never per person (CLAUDE.md).
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   DIRECTOR: PERMISSIONS, // Director / admin: everything
-  SALES: ["contacts.view", "contacts.manage"],
+  SALES: ["contacts.view", "contacts.manage", "leads.manage"],
   PROJECT_MANAGER: ["contacts.view"],
   DRAFTSPERSON: [],
   PRODUCTION_MANAGER: [],

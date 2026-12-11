@@ -8,6 +8,7 @@ export function AppHeader({ user }: { user: User }) {
     <header className="bar">
       <Link href="/" className="wordmark">MONARC</Link>
       <nav>
+        {(can(user.role, "leads.manage") || can(user.role, "leads.all")) && <Link href="/leads">Leads</Link>}
         {can(user.role, "contacts.view") && <Link href="/companies">Companies</Link>}
         {can(user.role, "contacts.view") && <Link href="/contacts">Contacts</Link>}
         {can(user.role, "settings.manage") && <Link href="/settings/users">Settings</Link>}
