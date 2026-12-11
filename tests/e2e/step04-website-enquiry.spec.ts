@@ -74,3 +74,17 @@ test("sales cannot open website settings", async ({ page }) => {
   await page.goto("/settings/website");
   await expect(page).toHaveURL(/\/no-access$/);
 });
+
+test("only the MONARC website can embed the enquiry form; other pages cannot be embedded", async ({ request }) => {
+  const form = await request.get("/enquire");
+  expect(form.headers()["content-security-policy"]).toBe(
+    "frame-ancestors 'self' https://monarc.au https://www.monarc.au",
+  );
+  expect(form.headers()["x-frame-options"]).toBeUndefined();
+
+  for (const path of ["/login", "/leads", "/settings/website"]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
+    expect(res.headers()["x-frame-options"]).toBe("DENY");
+  }
+});
