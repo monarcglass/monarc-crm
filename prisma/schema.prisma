@@ -47,6 +47,7 @@ model ListOption {
   companies     Company[]
   leadsBySource Lead[]    @relation("LeadSource")
   leadsByStage  Lead[]    @relation("LeadStage")
+  leadsLost     Lead[]    @relation("LeadLostReason")
 
   @@unique([list, key])
 }
@@ -110,23 +111,26 @@ model JobContact {
 
 // An enquiry, tracked through the pipeline stages to Won or Lost.
 model Lead {
-  id                  String     @id @default(cuid())
+  id                  String      @id @default(cuid())
   contactId           String
-  contact             Contact    @relation(fields: [contactId], references: [id])
+  contact             Contact     @relation(fields: [contactId], references: [id])
   // The contact's company when the lead was logged, so history stays right if they move.
   companyId           String?
-  company             Company?   @relation(fields: [companyId], references: [id])
+  company             Company?    @relation(fields: [companyId], references: [id])
   sourceId            String
-  source              ListOption @relation("LeadSource", fields: [sourceId], references: [id])
+  source              ListOption  @relation("LeadSource", fields: [sourceId], references: [id])
   stageId             String
-  stage               ListOption @relation("LeadStage", fields: [stageId], references: [id])
+  stage               ListOption  @relation("LeadStage", fields: [stageId], references: [id])
+  // Required when the stage is Lost; cleared if the lead moves out of Lost.
+  lostReasonId        String?
+  lostReason          ListOption? @relation("LeadLostReason", fields: [lostReasonId], references: [id])
   ownerId             String
-  owner               User       @relation(fields: [ownerId], references: [id])
+  owner               User        @relation(fields: [ownerId], references: [id])
   estimatedValueCents Int? // AUD ex GST, in cents
-  nextActionDate      DateTime?  @db.Date
+  nextActionDate      DateTime?   @db.Date
   notes               String?
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   @@index([stageId])
   @@index([ownerId])

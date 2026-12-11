@@ -105,3 +105,21 @@ main.wide { max-width: none; }
 .lead-card strong { display: block; }
 .lead-card .small { font-size: 0.85rem; color: var(--grey); }
 @media (max-width: 600px) { .column { flex-basis: 85vw; } }
+.column.over { outline: 2px dashed var(--gold); outline-offset: -2px; }
+.lead-card[draggable="true"] { cursor: grab; }
+.lead-card select.move { margin-top: 0.5rem; padding: 0.35rem; font-size: 0.9rem; }
+.overlay {
+  position: fixed; inset: 0; background: rgba(25, 25, 25, 0.55);
+  display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10;
+}
+.dialog { width: 100%; max-width: 420px; }
+button.secondary {
+  margin-top: 1rem; background: none; border: 1px solid #bdb7aa; border-radius: 6px;
+  padding: 0.7rem 1.2rem; font-size: 1rem; cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Desktop: all stages visible at once, so any card can be dragged to any column. */
+@media (min-width: 1000px) {
+  .board { overflow-x: visible; }
+  .column { flex: 1 1 0; min-width: 0; }
+}

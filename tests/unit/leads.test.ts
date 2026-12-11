@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
-import { addLead, LeadsError, pipeline } from "@/modules/leads/service";
+import { addLead, LeadsError, moveLead, pipeline } from "@/modules/leads/service";
 import { createTestUser, resetDatabase } from "../helpers/db";
 
 const source = (key: string) =>
@@ -69,5 +69,41 @@ describe("logging an enquiry", () => {
 
   it("roles without lead access cannot log enquiries", async () => {
     await expect(addLead(installer, { contactId, sourceId: await source("WEBSITE") })).rejects.toThrow(LeadsError);
+  });
+});
+
+describe("moving leads", () => {
+  const stage = (key: string) =>
+    db.listOption.findUniqueOrThrow({ where: { list_key: { list: "lead_stage", key } } }).then((o) => o.id);
+  const reason = (key: string) =>
+    db.listOption.findUniqueOrThrow({ where: { list_key: { list: "lost_reason", key } } }).then((o) => o.id);
+
+  it("moves a lead to another stage", async () => {
+    const lead = await addLead(sam, { contactId, sourceId: await source("ARCHITECT") });
+    const moved = await moveLead(sam, lead.id, await stage("QUOTING"));
+    expect(moved.stageId).toBe(await stage("QUOTING"));
+  });
+
+  it("will not mark a lead Lost without a lost reason", async () => {
+    const lead = await addLead(sam, { contactId, sourceId: await source("ARCHITECT") });
+    await expect(moveLead(sam, lead.id, await stage("LOST"))).rejects.toThrow(/why the lead was lost/);
+    await expect(moveLead(sam, lead.id, await stage("LOST"), await stage("WON"))).rejects.toThrow(/why the lead was lost/);
+    const unchanged = await db.lead.findUniqueOrThrow({ where: { id: lead.id } });
+    expect(unchanged.stageId).toBe(await stage("NEW_ENQUIRY"));
+  });
+
+  it("saves the lost reason, and clears it if the lead is revived", async () => {
+    const lead = await addLead(sam, { contactId, sourceId: await source("ARCHITECT") });
+    const lost = await moveLead(sam, lead.id, await stage("LOST"), await reason("PRICE"));
+    expect(lost.lostReasonId).toBe(await reason("PRICE"));
+    const revived = await moveLead(sam, lead.id, await stage("FOLLOW_UP"), await reason("PRICE"));
+    expect(revived.lostReasonId).toBeNull();
+  });
+
+  it("sales can only move their own leads; the director can move any", async () => {
+    const lead = await addLead(sam, { contactId, sourceId: await source("ARCHITECT") });
+    await expect(moveLead(sue, lead.id, await stage("QUOTING"))).rejects.toThrow(/not yours/);
+    await expect(moveLead(installer, lead.id, await stage("QUOTING"))).rejects.toThrow(/not yours/);
+    await moveLead(director, lead.id, await stage("QUOTING"));
   });
 });

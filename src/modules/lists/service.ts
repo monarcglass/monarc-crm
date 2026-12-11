@@ -6,6 +6,7 @@ export const LISTS = {
   companyType: "company_type",
   leadSource: "lead_source",
   leadStage: "lead_stage",
+  lostReason: "lost_reason",
 } as const;
 
 /** Finds an option by its fixed key, e.g. the NEW_ENQUIRY stage. */

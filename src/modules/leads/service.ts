@@ -70,13 +70,44 @@ export async function possibleOwners() {
   return users.filter(canOwnLeads);
 }
 
+/**
+ * Moves a lead to another stage. Moving to Lost needs a lost reason;
+ * moving anywhere else clears it. Sales may only move their own leads.
+ */
+export async function moveLead(
+  actor: Actor,
+  leadId: string,
+  stageId: string,
+  lostReasonId?: string | null,
+): Promise<Lead> {
+  const lead = await db.lead.findUnique({ where: { id: leadId } });
+  if (!lead || !canWorkOn(actor, lead)) throw new LeadsError("That lead is not yours to move.");
+  const stage = await db.listOption.findFirst({ where: { id: stageId, list: LISTS.leadStage } });
+  if (!stage) throw new LeadsError("Choose a stage.");
+
+  let reasonId: string | null = null;
+  if (stage.key === "LOST") {
+    const reason = lostReasonId
+      ? await db.listOption.findFirst({ where: { id: lostReasonId, list: LISTS.lostReason, active: true } })
+      : null;
+    if (!reason) throw new LeadsError("Choose why the lead was lost.");
+    reasonId = reason.id;
+  }
+  return db.lead.update({ where: { id: lead.id }, data: { stageId: stage.id, lostReasonId: reasonId } });
+}
+
+function canWorkOn(actor: Actor, lead: Pick<Lead, "ownerId">) {
+  if (can(actor.role, "leads.all")) return true;
+  return can(actor.role, "leads.manage") && lead.ownerId === actor.id;
+}
+
 /** The pipeline: every stage in order, with the leads the actor may see. */
 export async function pipeline(actor: Actor) {
   const [stages, leads] = await Promise.all([
     listOptions(LISTS.leadStage),
     db.lead.findMany({
       where: can(actor.role, "leads.all") ? {} : { ownerId: actor.id },
-      include: { contact: true, company: true, source: true, owner: true },
+      include: { contact: true, company: true, source: true, owner: true, lostReason: true },
       orderBy: { createdAt: "desc" },
     }),
   ]);

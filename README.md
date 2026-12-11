@@ -41,3 +41,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | 2 | Sales adds a company and its contacts | Done (jobs are linked by test data until Step 11 adds job screens) |
 | 3 | Sales logs a new enquiry with its source | Done |
 | 4 | A website enquiry creates a lead by itself | Done (CRM-hosted form at /enquire; link or embed it from Settings → Website enquiries) |
+| 5 | Sales moves leads through the pipeline board | Done (drag on desktop, Move to list on phones; Lost needs a reason) |

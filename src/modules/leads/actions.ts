@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { parseAudToCents } from "@/lib/money";
-import { addLead, LeadsError } from "./service";
+import { revalidatePath } from "next/cache";
+import { addLead, LeadsError, moveLead } from "./service";
 
 export type FormState = { error?: string };
 
@@ -27,4 +28,20 @@ export async function addLeadAction(_: FormState, form: FormData): Promise<FormS
     throw e;
   }
   redirect("/leads");
+}
+
+export async function moveLeadAction(
+  leadId: string,
+  stageId: string,
+  lostReasonId: string | null,
+): Promise<FormState> {
+  const actor = await requirePermission("leads.manage", "leads.all");
+  try {
+    await moveLead(actor, leadId, stageId, lostReasonId);
+  } catch (e) {
+    if (e instanceof LeadsError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/leads");
+  return {};
 }
