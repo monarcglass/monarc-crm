@@ -33,3 +33,72 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+// Dropdown lists the director can edit in settings (docs/build-guide.md, "Phase 1 fields").
+// `key` is fixed so code can rely on it (e.g. BUILDER); `label` is what people see and can change.
+model ListOption {
+  id        String    @id @default(cuid())
+  list      String // e.g. "company_type"
+  key       String
+  label     String
+  sortOrder Int       @default(0)
+  active    Boolean   @default(true)
+  companies Company[]
+
+  @@unique([list, key])
+}
+
+model Company {
+  id           String     @id @default(cuid())
+  name         String
+  typeId       String
+  type         ListOption @relation(fields: [typeId], references: [id])
+  abn          String?
+  address      String?
+  paymentTerms String?
+  notes        String?
+  contacts     Contact[]
+  jobs         Job[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([name])
+}
+
+model Contact {
+  id        String       @id @default(cuid())
+  firstName String
+  lastName  String
+  phone     String?
+  email     String?
+  role      String?
+  companyId String?
+  company   Company?     @relation(fields: [companyId], references: [id])
+  jobs      JobContact[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([lastName, firstName])
+}
+
+// The Job is the hub every module links to (docs/brief.md, "Core data model").
+// Step 2 needs only its number and company; Step 11 adds quote, value, PM and stage.
+model Job {
+  id        String       @id @default(cuid())
+  number    String       @unique
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id])
+  contacts  JobContact[]
+  createdAt DateTime     @default(now())
+}
+
+// People involved in a job beyond its company, e.g. the architect.
+model JobContact {
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([jobId, contactId])
+}

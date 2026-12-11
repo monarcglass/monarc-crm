@@ -7,6 +7,11 @@ export async function resetDatabase(db: PrismaClient) {
   if (!process.env.DATABASE_URL?.includes("test")) {
     throw new Error("Refusing to reset a database whose name does not contain 'test'");
   }
+  // Children first. ListOption rows are starting data from migrations, so they stay.
+  await db.jobContact.deleteMany();
+  await db.job.deleteMany();
+  await db.contact.deleteMany();
+  await db.company.deleteMany();
   await db.user.deleteMany();
 }
 
