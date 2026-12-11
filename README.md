@@ -1,0 +1,40 @@
+# MONARC CRM
+
+Read `CLAUDE.md`, `docs/brief.md` and `docs/build-guide.md` first.
+
+## Run it locally
+
+Needs Node 22 and PostgreSQL.
+
+```bash
+npm install
+cp .env.example .env            # then fill in DATABASE_URL and SESSION_SECRET
+npm run db:migrate              # create the tables
+DIRECTOR_EMAIL=you@example.com DIRECTOR_NAME="Your Name" DIRECTOR_PASSWORD="at-least-12-chars" npm run create-director
+npm run dev                     # http://localhost:3000
+```
+
+The first login asks the director to scan a QR code with an authenticator app.
+Every user sets up two-factor the same way on their first login.
+
+## Tests
+
+Tests use a separate database (`monarc_test` by default, or `TEST_DATABASE_URL`).
+
+```bash
+npm test          # unit tests (Vitest)
+npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
+```
+
+## Layout
+
+- `src/modules/<module>/`: one folder per module (business logic, server actions)
+- `src/app/`: pages
+- `prisma/schema.prisma`: database records
+- `tests/unit`, `tests/e2e`: one e2e file per build step's done-when check
+
+## Build progress
+
+| Step | Story | Status |
+| --- | --- | --- |
+| 1 | Director logs in with two-factor and adds one user per role | Done |

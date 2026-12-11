@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Roles from docs/brief.md "Users and roles". Permissions are set per role
+// in src/modules/auth/permissions.ts, never per person.
+enum Role {
+  DIRECTOR
+  SALES
+  PROJECT_MANAGER
+  DRAFTSPERSON
+  PRODUCTION_MANAGER
+  PURCHASING
+  INSTALLER
+  ACCOUNTS
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  // Base32 TOTP secret. Set on first login; two-factor is required for everyone.
+  totpSecret   String?
+  totpEnabled  Boolean  @default(false)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

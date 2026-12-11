@@ -1,0 +1,42 @@
+{
+  "name": "monarc-crm",
+  "version": "1.0.0",
+  "description": "MONARC Glass & Aluminium CRM",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "prisma migrate dev",
+    "db:test:prepare": "DATABASE_URL=${TEST_DATABASE_URL:-postgresql://monarc:monarc@localhost:5432/monarc_test} prisma migrate deploy",
+    "create-director": "tsx --env-file=.env scripts/create-director.ts",
+    "test": "npm run db:test:prepare && vitest run",
+    "test:e2e": "npm run db:test:prepare && playwright test --trace off",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "iron-session": "^9.1.1",
+    "next": "^15.5.29",
+    "otplib": "^13.6.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
