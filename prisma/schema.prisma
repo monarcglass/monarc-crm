@@ -131,3 +131,10 @@ model Lead {
   @@index([stageId])
   @@index([ownerId])
 }
+
+// App settings the director can change, as key/value pairs.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

@@ -4,6 +4,7 @@ import { listUsers } from "@/modules/users/service";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
 import { AddUserForm } from "./AddUserForm";
+import { SettingsNav } from "../SettingsNav";
 
 export default async function UsersSettingsPage() {
   const user = await requirePermission("settings.manage");
@@ -13,6 +14,7 @@ export default async function UsersSettingsPage() {
       <AppHeader user={user} />
       <main>
         <h1>Settings: users</h1>
+        <SettingsNav current="users" />
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Add a user</h2>
           <AddUserForm />
