@@ -1,0 +1,6 @@
+[Unit]
+Description=Install the newest MONARC CRM version from GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/monarc-update

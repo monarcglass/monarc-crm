@@ -1,0 +1,8 @@
+[Unit]
+Description=Send waiting invoices to MYOB and read payments back
+
+[Service]
+Type=oneshot
+User=monarc
+WorkingDirectory=/srv/monarc/current
+ExecStart=/usr/bin/npm run -s accounting:sync

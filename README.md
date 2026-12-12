@@ -33,6 +33,12 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 - `prisma/schema.prisma`: database records
 - `tests/unit`, `tests/e2e`: one e2e file per build step's done-when check
 
+## Putting it online
+
+See [docs/deploy-digitalocean.md](docs/deploy-digitalocean.md). `deploy/setup.sh` sets up a fresh
+Ubuntu 24.04 server (Node 22, PostgreSQL, Caddy for HTTPS, firewall, nightly backups, MYOB sync).
+The server installs each new version from `main` itself (`deploy/update.sh`, every 5 minutes).
+
 ## Connecting MYOB
 
 Accounting goes through one adapter (`src/modules/accounting/adapter.ts`); MYOB is the

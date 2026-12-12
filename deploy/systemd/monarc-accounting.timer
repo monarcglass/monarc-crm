@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly MYOB sync
+
+[Timer]
+OnCalendar=*-*-* 02:00 Australia/Sydney
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=MONARC CRM
+After=network.target postgresql.service
+
+[Service]
+User=monarc
+WorkingDirectory=/srv/monarc/current
+Environment=NODE_ENV=production
+ExecStart=/srv/monarc/current/node_modules/.bin/next start -p 3000 -H 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

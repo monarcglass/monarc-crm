@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up the MONARC CRM database and files
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/monarc-backup
