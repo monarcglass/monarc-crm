@@ -229,6 +229,8 @@ model Quote {
   status       ListOption @relation(fields: [statusId], references: [id])
   sentDate     DateTime   @db.Date
   validUntil   DateTime?  @db.Date
+  // Last time the owner marked this revision followed up; restarts the reminder clock.
+  followedUpAt DateTime?  @db.Date
   v6Reference  String?
   notes        String?
   ownerId      String

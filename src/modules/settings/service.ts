@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 // Every setting has a fixed key here so typos fail at compile time.
 export const SETTINGS = {
   websiteLeadOwnerId: "website_lead_owner_id",
+  quoteFollowUpDays: "quote_follow_up_days",
 } as const;
 type SettingKey = (typeof SETTINGS)[keyof typeof SETTINGS];
 
