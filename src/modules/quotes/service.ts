@@ -14,7 +14,11 @@ export async function quotesForCompany(actor: Actor, companyId: string) {
   const rows = markLatest(
     await db.quote.findMany({
       where: { companyId, ...visibleQuotes(actor) },
-      include: { status: true, documents: { orderBy: { createdAt: "desc" }, take: 1 } },
+      include: {
+        status: true,
+        documents: { orderBy: { createdAt: "desc" }, take: 1 },
+        job: { select: { id: true, number: true } },
+      },
     }),
   );
   const lastSent = new Map<string, number>();

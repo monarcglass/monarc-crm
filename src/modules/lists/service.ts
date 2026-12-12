@@ -8,6 +8,7 @@ export const LISTS = {
   leadStage: "lead_stage",
   lostReason: "lost_reason",
   quoteStatus: "quote_status",
+  jobStage: "job_stage",
 } as const;
 
 /** Finds an option by its fixed key, e.g. the NEW_ENQUIRY stage. */

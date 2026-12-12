@@ -7,7 +7,7 @@ export function SettingsNav({ current }: { current: "users" | "website" | "quote
     <nav aria-label="Settings" style={{ display: "flex", gap: "1rem", marginBottom: "1rem" }}>
       {item("users", "/settings/users", "Users")}
       {item("website", "/settings/website", "Website enquiries")}
-      {item("quotes", "/settings/quotes", "Quotes")}
+      {item("quotes", "/settings/quotes", "Quotes & jobs")}
     </nav>
   );
 }

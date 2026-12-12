@@ -47,3 +47,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | 8 | Sales logs a new revision of a quote | Done (earlier revisions kept and marked superseded; totals count latest only) |
 | 9 | Sales sees every quote under a builder | Done (grouped by status; won = Accepted, lost = Declined, win rate = won ÷ (won + lost)) |
 | 10 | Sales is reminded to follow up quotes | Done (home page; period in Settings → Quotes, default 7 days; Followed up restarts the clock) |
+| 11 | Sales converts an accepted quote into a job | Done (Accept + deposit + PM creates the job; Decline on builder page; job numbers from Settings → Quotes & jobs) |

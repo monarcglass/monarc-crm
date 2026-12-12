@@ -3,6 +3,7 @@ import type { User } from "@prisma/client";
 import { companyQuotesByStatus } from "@/modules/quotes/service";
 import { formatAud, formatAudWhole } from "@/lib/money";
 import { formatDate } from "@/lib/format";
+import { declineQuoteAction } from "@/modules/jobs/actions";
 
 const percent = (rate: number | null) => (rate === null ? "–" : `${Math.round(rate * 100)}%`);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -78,11 +79,27 @@ export async function BuilderQuotes({ user, companyId }: { user: User; companyId
                             <span className="muted">None</span>
                           )}
                         </td>
-                        <td>
-                          {q.isLatest && (
-                            <Link href={`/quotes/new?reviseId=${q.id}`} aria-label={`New revision of ${q.number}`}>
-                              New revision
-                            </Link>
+                        <td className="actions">
+                          {q.job ? (
+                            <Link href={`/jobs/${q.job.id}`}>Job {q.job.number}</Link>
+                          ) : (
+                            q.isLatest && (
+                              <>
+                                {q.status.key !== "DECLINED" && (
+                                  <Link href={`/quotes/${q.id}/accept`} aria-label={`Accept ${q.number} and record deposit`}>
+                                    {q.status.key === "ACCEPTED" ? "Record deposit" : "Accept"}
+                                  </Link>
+                                )}
+                                {!["ACCEPTED", "DECLINED"].includes(q.status.key) && (
+                                  <form action={declineQuoteAction.bind(null, q.id, companyId)}>
+                                    <button type="submit" className="link" aria-label={`Mark ${q.number} declined`}>Decline</button>
+                                  </form>
+                                )}
+                                <Link href={`/quotes/new?reviseId=${q.id}`} aria-label={`New revision of ${q.number}`}>
+                                  New revision
+                                </Link>
+                              </>
+                            )
                           )}
                         </td>
                       </tr>

@@ -3,7 +3,7 @@
 // test creates them directly; everything else goes through the screens.
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { createTestUser, resetDatabase } from "../helpers/db";
+import { createTestJob, createTestUser, resetDatabase } from "../helpers/db";
 import { logIn } from "../helpers/login";
 
 const DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://monarc:monarc@localhost:5432/monarc_test";
@@ -51,7 +51,7 @@ test("sales adds companies and an architect, who shows both builders' jobs in th
   const ann = await db.contact.findFirstOrThrow({ where: { email: "ann@studioarc.com.au" } });
   for (const [number, name] of [["J-2027-0001", "Apex Builders"], ["J-2027-0002", "Coastal Homes"]]) {
     const company = await db.company.findFirstOrThrow({ where: { name } });
-    await db.job.create({ data: { number, companyId: company.id, contacts: { create: { contactId: ann.id } } } });
+    await createTestJob(db, { number, companyId: company.id, contactIds: [ann.id] });
   }
 
   await page.goto("/contacts");

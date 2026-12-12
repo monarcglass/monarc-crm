@@ -31,6 +31,7 @@ model User {
   totpEnabled  Boolean    @default(false)
   uploads      Document[]
   quotes       Quote[]
+  managedJobs  Job[]      @relation("JobProjectManager")
   active       Boolean    @default(true)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -55,6 +56,7 @@ model ListOption {
   sitesByWind    Site[]    @relation("SiteWind")
   openings       Opening[]
   quotesByStatus Quote[]
+  jobsByStage    Job[]     @relation("JobStage")
 
   @@unique([list, key])
 }
@@ -96,14 +98,24 @@ model Contact {
 }
 
 // The Job is the hub every module links to (docs/brief.md, "Core data model").
-// Step 2 needs only its number and company; Step 11 adds quote, value, PM and stage.
+// Created when an accepted quote's deposit is recorded.
 model Job {
-  id        String       @id @default(cuid())
-  number    String       @unique
-  companyId String
-  company   Company      @relation(fields: [companyId], references: [id])
-  contacts  JobContact[]
-  createdAt DateTime     @default(now())
+  id                 String       @id @default(cuid())
+  number             String       @unique
+  companyId          String // the builder or client, from the quote
+  company            Company      @relation(fields: [companyId], references: [id])
+  quoteId            String       @unique // the accepted quote revision
+  quote              Quote        @relation(fields: [quoteId], references: [id])
+  contractValueCents Int // AUD ex GST; starts as the quote value
+  projectManagerId   String
+  projectManager     User         @relation("JobProjectManager", fields: [projectManagerId], references: [id])
+  stageId            String
+  stage              ListOption   @relation("JobStage", fields: [stageId], references: [id])
+  depositCents       Int // AUD inc GST, as received
+  depositReceivedOn  DateTime     @db.Date
+  contacts           JobContact[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 }
 
 // People involved in a job beyond its company, e.g. the architect.
@@ -237,6 +249,7 @@ model Quote {
   owner        User       @relation(fields: [ownerId], references: [id])
   importSource String     @default("MANUAL") // MANUAL now; V6 import later
   documents    Document[]
+  job          Job?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 

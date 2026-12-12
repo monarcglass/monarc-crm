@@ -10,19 +10,21 @@ export const PERMISSIONS = [
   "measures.manage", // record sites and openings on leads they can work on
   "quotes.manage", // log quotes and see the ones they own
   "quotes.all", // see every quote
+  "jobs.view", // see every job (read-only unless another permission allows more)
+  "jobs.assigned", // see the jobs they are project manager on
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // Permissions are per role, never per person (CLAUDE.md).
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   DIRECTOR: PERMISSIONS, // Director / admin: everything
-  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage", "quotes.manage"],
-  PROJECT_MANAGER: ["contacts.view"],
+  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage", "quotes.manage", "jobs.view"],
+  PROJECT_MANAGER: ["contacts.view", "jobs.assigned"],
   DRAFTSPERSON: [],
   PRODUCTION_MANAGER: [],
   PURCHASING: [],
   INSTALLER: [],
-  ACCOUNTS: ["contacts.view"],
+  ACCOUNTS: ["contacts.view", "jobs.view"],
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

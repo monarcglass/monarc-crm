@@ -5,7 +5,7 @@ import { contactHistory } from "@/modules/contacts/history";
 import { linkContactToJob } from "@/modules/jobs/service";
 import { isValidAbn } from "@/modules/contacts/validation";
 import { can } from "@/modules/auth/permissions";
-import { resetDatabase } from "../helpers/db";
+import { createTestJob, resetDatabase } from "../helpers/db";
 
 const sales = { role: "SALES" as const };
 const installer = { role: "INSTALLER" as const };
@@ -65,8 +65,8 @@ describe("contacts", () => {
     const apex = await addCompany(sales, { name: "Apex Builders", typeId: await typeId("BUILDER") });
     const coastal = await addCompany(sales, { name: "Coastal Homes", typeId: await typeId("BUILDER") });
     const ann = await addContact(sales, { firstName: "Ann", lastName: "Arch", email: "ann@studio.au", companyId: studio.id });
-    const job1 = await db.job.create({ data: { number: "J-2027-0001", companyId: apex.id } });
-    const job2 = await db.job.create({ data: { number: "J-2027-0002", companyId: coastal.id } });
+    const job1 = await createTestJob(db, { number: "J-2027-0001", companyId: apex.id });
+    const job2 = await createTestJob(db, { number: "J-2027-0002", companyId: coastal.id });
     await linkContactToJob(job1.id, ann.id);
     await linkContactToJob(job2.id, ann.id);
     await linkContactToJob(job2.id, ann.id); // linking twice does not duplicate

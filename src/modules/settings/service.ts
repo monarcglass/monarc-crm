@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 export const SETTINGS = {
   websiteLeadOwnerId: "website_lead_owner_id",
   quoteFollowUpDays: "quote_follow_up_days",
+  jobNumberFormat: "job_number_format",
 } as const;
 type SettingKey = (typeof SETTINGS)[keyof typeof SETTINGS];
 
