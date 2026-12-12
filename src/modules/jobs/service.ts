@@ -39,7 +39,7 @@ function visibleJobs(actor: Actor) {
 export function listJobs(actor: Actor) {
   return db.job.findMany({
     where: visibleJobs(actor),
-    include: { company: true, stage: true, projectManager: true },
+    include: { company: true, stage: true, projectManager: true, variations: { include: { status: true } } },
     orderBy: { createdAt: "desc" },
   });
 }

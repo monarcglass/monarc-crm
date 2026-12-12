@@ -11,11 +11,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!user) return new Response("Not logged in", { status: 401 });
   const doc = await db.document.findUnique({
     where: { id: (await params).id },
-    include: { opening: { include: { site: { include: { lead: true } } } }, quote: { include: { job: true } } },
+    include: { opening: { include: { site: { include: { lead: true } } } }, quote: { include: { job: true } }, variation: { include: { job: true } } },
   });
   const allowed =
     (doc?.opening && canWorkOn(user, doc.opening.site.lead)) ||
-    (doc?.quote && (canSeeQuote(user, doc.quote) || (doc.quote.job && canSeeJob(user, doc.quote.job))));
+    (doc?.quote && (canSeeQuote(user, doc.quote) || (doc.quote.job && canSeeJob(user, doc.quote.job)))) ||
+    (doc?.variation && canSeeJob(user, doc.variation.job));
   if (!doc || !allowed) return new Response("Not found", { status: 404 });
   const bytes = await fileStorage().get(doc.storageKey);
   return new Response(Buffer.from(bytes), {

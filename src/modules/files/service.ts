@@ -58,6 +58,17 @@ export async function readPdf(file: File | null | undefined) {
   return { file, bytes, type: "application/pdf", ext: "pdf" };
 }
 
+/** A signed approval: a PDF, or a photo of the signed page. Null when no file was chosen. */
+export async function readPdfOrPhoto(file: File | null | undefined) {
+  if (!file || file.size === 0) return null;
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (ascii(bytes, 0, 5) === "%PDF-") return readPdf(file);
+  const [photo] = await readPhotos([file]).catch(() => {
+    throw new FileError(`${file.name} must be a PDF or a photo.`);
+  });
+  return photo;
+}
+
 /** Stores the bytes and records the document. Link fields say what it belongs to. */
 export async function saveDocument(input: {
   bytes: Uint8Array;
@@ -67,6 +78,7 @@ export async function saveDocument(input: {
   uploadedById: string;
   openingId?: string;
   quoteId?: string;
+  variationId?: string;
 }): Promise<Document> {
   const storageKey = `${randomUUID()}.${input.ext}`;
   await fileStorage().put(storageKey, input.bytes);
@@ -79,6 +91,7 @@ export async function saveDocument(input: {
       uploadedById: input.uploadedById,
       openingId: input.openingId,
       quoteId: input.quoteId,
+      variationId: input.variationId,
     },
   });
 }

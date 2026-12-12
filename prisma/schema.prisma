@@ -21,42 +21,44 @@ enum Role {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
+  id           String      @id @default(cuid())
+  email        String      @unique
   name         String
   passwordHash String
   role         Role
   // Base32 TOTP secret. Set on first login; two-factor is required for everyone.
   totpSecret   String?
-  totpEnabled  Boolean    @default(false)
+  totpEnabled  Boolean     @default(false)
   uploads      Document[]
   quotes       Quote[]
-  managedJobs  Job[]      @relation("JobProjectManager")
-  active       Boolean    @default(true)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  managedJobs  Job[]       @relation("JobProjectManager")
+  variations   Variation[]
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
   leads        Lead[]
 }
 
 // Dropdown lists the director can edit in settings (docs/build-guide.md, "Phase 1 fields").
 // `key` is fixed so code can rely on it (e.g. BUILDER); `label` is what people see and can change.
 model ListOption {
-  id             String    @id @default(cuid())
+  id             String      @id @default(cuid())
   list           String // e.g. "company_type"
   key            String
   label          String
-  sortOrder      Int       @default(0)
-  active         Boolean   @default(true)
+  sortOrder      Int         @default(0)
+  active         Boolean     @default(true)
   companies      Company[]
-  leadsBySource  Lead[]    @relation("LeadSource")
-  leadsByStage   Lead[]    @relation("LeadStage")
-  leadsLost      Lead[]    @relation("LeadLostReason")
-  sitesByJobType Site[]    @relation("SiteJobType")
-  sitesByBal     Site[]    @relation("SiteBal")
-  sitesByWind    Site[]    @relation("SiteWind")
+  leadsBySource  Lead[]      @relation("LeadSource")
+  leadsByStage   Lead[]      @relation("LeadStage")
+  leadsLost      Lead[]      @relation("LeadLostReason")
+  sitesByJobType Site[]      @relation("SiteJobType")
+  sitesByBal     Site[]      @relation("SiteBal")
+  sitesByWind    Site[]      @relation("SiteWind")
   openings       Opening[]
   quotesByStatus Quote[]
-  jobsByStage    Job[]     @relation("JobStage")
+  jobsByStage    Job[]       @relation("JobStage")
+  variations     Variation[]
 
   @@unique([list, key])
 }
@@ -114,6 +116,7 @@ model Job {
   depositCents       Int // AUD inc GST, as received
   depositReceivedOn  DateTime     @db.Date
   contacts           JobContact[]
+  variations         Variation[]
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 }
@@ -209,21 +212,24 @@ model Opening {
 // A stored file (photo, plan, drawing). Links to the record it belongs to;
 // more link fields (job, variation...) are added as later steps need them.
 model Document {
-  id           String   @id @default(cuid())
-  storageKey   String   @unique
+  id           String     @id @default(cuid())
+  storageKey   String     @unique
   fileName     String
   contentType  String
   sizeBytes    Int
   uploadedById String
-  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  uploadedBy   User       @relation(fields: [uploadedById], references: [id])
   openingId    String?
-  opening      Opening? @relation(fields: [openingId], references: [id], onDelete: Cascade)
+  opening      Opening?   @relation(fields: [openingId], references: [id], onDelete: Cascade)
   quoteId      String?
-  quote        Quote?   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  createdAt    DateTime @default(now())
+  quote        Quote?     @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  variationId  String?
+  variation    Variation? @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
 
   @@index([openingId])
   @@index([quoteId])
+  @@index([variationId])
 }
 
 // One revision of a quote estimated in MS Softech V6 and logged here.
@@ -255,4 +261,24 @@ model Quote {
 
   @@unique([number, revision])
   @@index([companyId])
+}
+
+// A priced change to a job. Approved variations add to the job's value.
+model Variation {
+  id          String     @id @default(cuid())
+  jobId       String
+  job         Job        @relation(fields: [jobId], references: [id])
+  number      Int // V01, V02 within the job
+  description String
+  valueCents  Int // AUD ex GST; negative for a credit
+  statusId    String
+  status      ListOption @relation(fields: [statusId], references: [id])
+  approvedOn  DateTime?  @db.Date // set while Approved
+  createdById String
+  createdBy   User       @relation(fields: [createdById], references: [id])
+  documents   Document[] // the client's written approval
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([jobId, number])
 }
