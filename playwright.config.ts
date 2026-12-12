@@ -21,6 +21,7 @@ export default defineConfig({
       DATABASE_URL,
       SESSION_SECRET: "test-session-secret-at-least-32-characters-long",
       INSECURE_COOKIES: "1",
+      FILE_STORAGE_DIR: "storage-test",
     },
   },
 });

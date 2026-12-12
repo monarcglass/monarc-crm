@@ -7,3 +7,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 next-env.d.ts
+storage/
+storage-test/

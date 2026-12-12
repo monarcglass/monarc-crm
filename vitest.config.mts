@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     env: {
+      FILE_STORAGE_DIR: path.resolve(import.meta.dirname, "storage-test"),
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://monarc:monarc@localhost:5432/monarc_test",
     },
     fileParallelism: false,

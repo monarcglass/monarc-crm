@@ -21,33 +21,38 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String     @id @default(cuid())
+  email        String     @unique
   name         String
   passwordHash String
   role         Role
   // Base32 TOTP secret. Set on first login; two-factor is required for everyone.
   totpSecret   String?
-  totpEnabled  Boolean  @default(false)
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  totpEnabled  Boolean    @default(false)
+  uploads      Document[]
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
   leads        Lead[]
 }
 
 // Dropdown lists the director can edit in settings (docs/build-guide.md, "Phase 1 fields").
 // `key` is fixed so code can rely on it (e.g. BUILDER); `label` is what people see and can change.
 model ListOption {
-  id            String    @id @default(cuid())
-  list          String // e.g. "company_type"
-  key           String
-  label         String
-  sortOrder     Int       @default(0)
-  active        Boolean   @default(true)
-  companies     Company[]
-  leadsBySource Lead[]    @relation("LeadSource")
-  leadsByStage  Lead[]    @relation("LeadStage")
-  leadsLost     Lead[]    @relation("LeadLostReason")
+  id             String    @id @default(cuid())
+  list           String // e.g. "company_type"
+  key            String
+  label          String
+  sortOrder      Int       @default(0)
+  active         Boolean   @default(true)
+  companies      Company[]
+  leadsBySource  Lead[]    @relation("LeadSource")
+  leadsByStage   Lead[]    @relation("LeadStage")
+  leadsLost      Lead[]    @relation("LeadLostReason")
+  sitesByJobType Site[]    @relation("SiteJobType")
+  sitesByBal     Site[]    @relation("SiteBal")
+  sitesByWind    Site[]    @relation("SiteWind")
+  openings       Opening[]
 
   @@unique([list, key])
 }
@@ -131,6 +136,7 @@ model Lead {
   notes               String?
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
+  sites               Site[]
 
   @@index([stageId])
   @@index([ownerId])
@@ -141,4 +147,62 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// Where the work is. Belongs to a lead now; Step 11 links it to the job too.
+model Site {
+  id          String      @id @default(cuid())
+  leadId      String
+  lead        Lead        @relation(fields: [leadId], references: [id])
+  address     String
+  jobTypeId   String
+  jobType     ListOption  @relation("SiteJobType", fields: [jobTypeId], references: [id])
+  accessNotes String?
+  balId       String?
+  bal         ListOption? @relation("SiteBal", fields: [balId], references: [id])
+  windId      String?
+  wind        ListOption? @relation("SiteWind", fields: [windId], references: [id])
+  openings    Opening[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([leadId])
+}
+
+// One measured window or door opening on a site (the measure sheet).
+model Opening {
+  id         String      @id @default(cuid())
+  siteId     String
+  site       Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  code       String // W01, D01
+  location   String
+  widthMm    Int
+  heightMm   Int
+  revealMm   Int?
+  sill       String?
+  wallTypeId String?
+  wallType   ListOption? @relation(fields: [wallTypeId], references: [id])
+  access     String?
+  photos     Document[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([siteId, code])
+}
+
+// A stored file (photo, plan, drawing). Links to the record it belongs to;
+// more link fields (job, variation...) are added as later steps need them.
+model Document {
+  id           String   @id @default(cuid())
+  storageKey   String   @unique
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  openingId    String?
+  opening      Opening? @relation(fields: [openingId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([openingId])
 }

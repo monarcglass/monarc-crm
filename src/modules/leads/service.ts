@@ -96,7 +96,8 @@ export async function moveLead(
   return db.lead.update({ where: { id: lead.id }, data: { stageId: stage.id, lostReasonId: reasonId } });
 }
 
-function canWorkOn(actor: Actor, lead: Pick<Lead, "ownerId">) {
+/** Whether the actor may see and work on this lead. */
+export function canWorkOn(actor: Actor, lead: Pick<Lead, "ownerId">) {
   if (can(actor.role, "leads.all")) return true;
   return can(actor.role, "leads.manage") && lead.ownerId === actor.id;
 }
@@ -119,4 +120,21 @@ export async function pipeline(actor: Actor) {
       totalCents: stageLeads.reduce((sum, l) => sum + (l.estimatedValueCents ?? 0), 0),
     };
   });
+}
+
+/** One lead with what its page shows, or null if missing or not the actor's. */
+export async function getLeadFor(actor: Actor, id: string) {
+  const lead = await db.lead.findUnique({
+    where: { id },
+    include: {
+      contact: true,
+      company: true,
+      source: true,
+      stage: true,
+      owner: true,
+      lostReason: true,
+      sites: { include: { jobType: true, _count: { select: { openings: true } } }, orderBy: { createdAt: "asc" } },
+    },
+  });
+  return lead && canWorkOn(actor, lead) ? lead : null;
 }

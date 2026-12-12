@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { moveLeadAction } from "@/modules/leads/actions";
 import { formatAudWhole } from "@/lib/money";
 
@@ -117,7 +118,7 @@ export function Board({ stages, leads: initial, lostReasons }: {
                       setOverStage(null);
                     }}
                   >
-                    <strong>{lead.contactName}</strong>
+                    <strong><Link href={`/leads/${lead.id}`} draggable={false}>{lead.contactName}</Link></strong>
                     {lead.companyName && <span className="small">{lead.companyName}<br /></span>}
                     <span className="small">
                       {lead.source}

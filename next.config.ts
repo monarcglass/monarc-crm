@@ -6,6 +6,8 @@ const websiteOrigins = process.env.WEBSITE_ORIGINS || "https://monarc.au https:/
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
+  // Room for several phone photos in one opening save (each 15 MB at most).
+  experimental: { serverActions: { bodySizeLimit: "125mb" } },
   async headers() {
     return [
       {

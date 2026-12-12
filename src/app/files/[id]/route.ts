@@ -1,0 +1,26 @@
+import { db } from "@/lib/db";
+import { currentUser } from "@/modules/auth/session";
+import { canWorkOn } from "@/modules/leads/service";
+import { fileStorage } from "@/modules/files/storage";
+
+// Serves a stored file to people allowed to see the record it belongs to.
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await currentUser();
+  if (!user) return new Response("Not logged in", { status: 401 });
+  const doc = await db.document.findUnique({
+    where: { id: (await params).id },
+    include: { opening: { include: { site: { include: { lead: true } } } } },
+  });
+  const lead = doc?.opening?.site.lead;
+  if (!doc || !lead || !canWorkOn(user, lead)) return new Response("Not found", { status: 404 });
+  const bytes = await fileStorage().get(doc.storageKey);
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      "Content-Type": doc.contentType,
+      "Content-Length": String(bytes.length),
+      "Content-Disposition": `inline; filename="${doc.fileName.replace(/[^\w.\- ]/g, "_")}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
+}
