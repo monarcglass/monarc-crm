@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Ubuntu 24.04 server (DigitalOcean droplet, Sydney).
-# Run as root:  curl -fsSL https://raw.githubusercontent.com/monarcglass/monarc-crm/main/deploy/setup.sh | bash
-# To use your own web address instead of the automatic one:  ... | bash -s crm.monarc.au
+# Run as root from a copy of the repository (see docs/deploy-digitalocean.md):
+#   bash /root/monarc-crm/deploy/setup.sh                 (automatic web address)
+#   bash /root/monarc-crm/deploy/setup.sh crm.monarc.au   (your own web address)
+# The repository is private: the server reads it with a read-only deploy key.
 # Safe to run again: it only adds what is missing.
 set -euo pipefail
 
-REPO_URL="https://github.com/monarcglass/monarc-crm.git"
+REPO_URL="git@github.com:monarcglass/monarc-crm.git"
 APP_DIR=/srv/monarc
 [ "$(id -u)" -eq 0 ] || { echo "Run this as root."; exit 1; }
 
@@ -63,9 +65,34 @@ fi
 sed -i "s|^APP_URL=.*|APP_URL=\"https://$DOMAIN\"|" "$APP_DIR/shared/.env"
 chown monarc:monarc "$APP_DIR/shared/.env" && chmod 600 "$APP_DIR/shared/.env"
 
+echo "==> Read-only access to the private GitHub repository"
+KEY="$APP_DIR/.ssh/deploy_key"
+mkdir -p "$APP_DIR/.ssh"
+if [ ! -f "$KEY" ]; then
+  if [ -f /root/.ssh/monarc_deploy ]; then cp /root/.ssh/monarc_deploy "$KEY"; cp /root/.ssh/monarc_deploy.pub "$KEY.pub"
+  else ssh-keygen -q -t ed25519 -N "" -C monarc-crm-server -f "$KEY"; fi
+fi
+# Trust only GitHub's published server keys.
+curl -fsS https://api.github.com/meta \
+  | python3 -c 'import json,sys; [print("github.com", k) for k in json.load(sys.stdin)["ssh_keys"]]' > "$APP_DIR/.ssh/known_hosts"
+chown -R monarc:monarc "$APP_DIR/.ssh" && chmod 700 "$APP_DIR/.ssh" && chmod 600 "$KEY"
+SSH_CMD="ssh -i $KEY -o UserKnownHostsFile=$APP_DIR/.ssh/known_hosts -o IdentitiesOnly=yes"
+if ! sudo -u monarc HOME="$APP_DIR" GIT_SSH_COMMAND="$SSH_CMD" git ls-remote -q "$REPO_URL" >/dev/null 2>&1; then
+  echo
+  echo "The server cannot read the GitHub repository yet. Add this deploy key on GitHub"
+  echo "(repository Settings -> Deploy keys -> Add deploy key, leave write access off):"
+  echo
+  cat "$KEY.pub"
+  echo
+  echo "Then run this setup again."
+  exit 1
+fi
+
 echo "==> Getting the app"
-[ -d "$APP_DIR/repo/.git" ] || sudo -u monarc git clone -q "$REPO_URL" "$APP_DIR/repo"
-sudo -u monarc git -C "$APP_DIR/repo" pull -q --ff-only
+[ -d "$APP_DIR/repo/.git" ] || sudo -u monarc HOME="$APP_DIR" GIT_SSH_COMMAND="$SSH_CMD" git clone -q "$REPO_URL" "$APP_DIR/repo"
+sudo -u monarc git -C "$APP_DIR/repo" remote set-url origin "$REPO_URL"
+sudo -u monarc git -C "$APP_DIR/repo" config core.sshCommand "$SSH_CMD"
+sudo -u monarc HOME="$APP_DIR" git -C "$APP_DIR/repo" pull -q --ff-only
 install -m 755 "$APP_DIR/repo/deploy/update.sh" /usr/local/bin/monarc-update
 install -m 755 "$APP_DIR/repo/deploy/create-director.sh" /usr/local/bin/monarc-create-director
 install -m 755 "$APP_DIR/repo/deploy/backup.sh" /usr/local/bin/monarc-backup

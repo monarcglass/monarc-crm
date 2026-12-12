@@ -15,15 +15,29 @@ About 20 minutes of your time, most of it waiting. You need a DigitalOcean accou
 
 ## 2. Install the CRM
 
+The code on GitHub is private, so the server first gets its own read-only key.
+
 1. Click the droplet, then **Access → Launch Droplet Console**. A black window opens in the browser.
-2. Paste this line and press Enter:
+2. Paste this line and press Enter. It prints one long line starting `ssh-ed25519`.
 
    ```
-   curl -fsSL https://raw.githubusercontent.com/monarcglass/monarc-crm/main/deploy/setup.sh | bash
+   [ -f /root/.ssh/monarc_deploy ] || ssh-keygen -q -t ed25519 -N "" -C monarc-crm-server -f /root/.ssh/monarc_deploy; cat /root/.ssh/monarc_deploy.pub
    ```
 
-3. Wait 5–10 minutes. At the end it shows the CRM's address, like
+3. On GitHub, open the **monarc-crm** repository → **Settings** → **Deploy keys** →
+   **Add deploy key**. Title: `CRM server`. Paste that whole line into **Key**. Leave
+   **Allow write access** unticked. Press **Add key**.
+4. Back in the console, paste this line and press Enter:
+
+   ```
+   rm -rf /root/monarc-crm && GIT_SSH_COMMAND="ssh -i /root/.ssh/monarc_deploy -o StrictHostKeyChecking=accept-new" git clone -q git@github.com:monarcglass/monarc-crm.git /root/monarc-crm && bash /root/monarc-crm/deploy/setup.sh
+   ```
+
+5. Wait 5–10 minutes. At the end it shows the CRM's address, like
    `https://170-64-12-34.sslip.io`.
+
+**Already installed the CRM before the code went private?** Do steps 2–4 once. They switch
+the server to the deploy key; your data stays as it is.
 
 ## 3. Create your director login
 
@@ -45,9 +59,8 @@ Send Claude the address (never passwords) so it can check the site is up.
 - **Backups.** The database and uploaded files are copied every night at 1:30 am (Sydney time)
   and kept for 14 days on the server. DigitalOcean's backups (step 1.6) keep copies off it.
 - **Your own address.** To use `crm.monarc.au`: ask whoever manages monarc.au to add an
-  **A record** for `crm` pointing to the droplet's IP address. Then, in the console, run
-  the step 2 line again with the address on the end:
-  `curl -fsSL https://raw.githubusercontent.com/monarcglass/monarc-crm/main/deploy/setup.sh | bash -s crm.monarc.au`
+  **A record** for `crm` pointing to the droplet's IP address. Then, in the console, run:
+  `bash /root/monarc-crm/deploy/setup.sh crm.monarc.au`
 - **If the address does not open** after step 2, the security certificate for the automatic
   address may not have been issued. Use your own address (above) instead.
 - **MYOB.** Once you have MYOB developer keys, they go in the file `/srv/monarc/shared/.env`
