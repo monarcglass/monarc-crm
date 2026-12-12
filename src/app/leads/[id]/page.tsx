@@ -9,6 +9,7 @@ import { formatAud } from "@/lib/money";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
 import { SiteForm } from "./SiteForm";
+import { canLogQuotes } from "@/modules/quotes/access";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("leads.manage", "leads.all");
@@ -25,7 +26,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <AppHeader user={user} />
       <main>
         <p><Link href="/leads">← Leads</Link></p>
-        <h1>{name}</h1>
+        <div className="toolbar">
+          <h1>{name}</h1>
+          {canLogQuotes(user) && (
+            <Link
+              className="button"
+              href={`/quotes/new?leadId=${lead.id}${lead.companyId ? `&companyId=${lead.companyId}` : ""}`}
+            >
+              Log quote
+            </Link>
+          )}
+        </div>
         <div className="card">
           <dl className="details">
             <dt>Contact</dt><dd><Link href={`/contacts/${lead.contact.id}`}>{name}</Link></dd>

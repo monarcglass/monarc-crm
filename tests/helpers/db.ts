@@ -9,6 +9,7 @@ export async function resetDatabase(db: PrismaClient) {
   }
   // Children first. ListOption rows are starting data from migrations, so they stay.
   await db.document.deleteMany();
+  await db.quote.deleteMany();
   await db.opening.deleteMany();
   await db.site.deleteMany();
   await db.setting.deleteMany();

@@ -7,3 +7,8 @@ export function formatDate(date: Date): string {
     timeZone: "Australia/Sydney",
   }).format(date);
 }
+
+/** Today's date in Sydney as YYYY-MM-DD, for date inputs. */
+export function todayInSydney(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+}

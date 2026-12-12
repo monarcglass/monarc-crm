@@ -30,6 +30,7 @@ model User {
   totpSecret   String?
   totpEnabled  Boolean    @default(false)
   uploads      Document[]
+  quotes       Quote[]
   active       Boolean    @default(true)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -53,6 +54,7 @@ model ListOption {
   sitesByBal     Site[]    @relation("SiteBal")
   sitesByWind    Site[]    @relation("SiteWind")
   openings       Opening[]
+  quotesByStatus Quote[]
 
   @@unique([list, key])
 }
@@ -69,6 +71,7 @@ model Company {
   contacts     Contact[]
   jobs         Job[]
   leads        Lead[]
+  quotes       Quote[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -137,6 +140,7 @@ model Lead {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
   sites               Site[]
+  quotes              Quote[]
 
   @@index([stageId])
   @@index([ownerId])
@@ -202,7 +206,38 @@ model Document {
   uploadedBy   User     @relation(fields: [uploadedById], references: [id])
   openingId    String?
   opening      Opening? @relation(fields: [openingId], references: [id], onDelete: Cascade)
+  quoteId      String?
+  quote        Quote?   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
 
   @@index([openingId])
+  @@index([quoteId])
+}
+
+// One revision of a quote estimated in MS Softech V6 and logged here.
+// Rev A, B, C... of the same number are separate rows; totals count the latest.
+model Quote {
+  id           String     @id @default(cuid())
+  number       String
+  revision     String     @default("A")
+  companyId    String // the builder or client the quote is for
+  company      Company    @relation(fields: [companyId], references: [id])
+  leadId       String?
+  lead         Lead?      @relation(fields: [leadId], references: [id])
+  valueCents   Int // AUD ex GST
+  statusId     String
+  status       ListOption @relation(fields: [statusId], references: [id])
+  sentDate     DateTime   @db.Date
+  validUntil   DateTime?  @db.Date
+  v6Reference  String?
+  notes        String?
+  ownerId      String
+  owner        User       @relation(fields: [ownerId], references: [id])
+  importSource String     @default("MANUAL") // MANUAL now; V6 import later
+  documents    Document[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([number, revision])
+  @@index([companyId])
 }

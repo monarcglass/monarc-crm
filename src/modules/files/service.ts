@@ -47,6 +47,17 @@ export async function readPhotos(files: File[]): Promise<{ file: File; bytes: Ui
   return out;
 }
 
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+
+/** Checks an uploaded PDF (by its first bytes). Returns null when no file was chosen. */
+export async function readPdf(file: File | null | undefined) {
+  if (!file || file.size === 0) return null;
+  if (file.size > MAX_PDF_BYTES) throw new FileError(`${file.name} is too large (25 MB at most).`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (ascii(bytes, 0, 5) !== "%PDF-") throw new FileError(`${file.name} is not a PDF.`);
+  return { file, bytes, type: "application/pdf", ext: "pdf" };
+}
+
 /** Stores the bytes and records the document. Link fields say what it belongs to. */
 export async function saveDocument(input: {
   bytes: Uint8Array;
@@ -55,6 +66,7 @@ export async function saveDocument(input: {
   ext: string;
   uploadedById: string;
   openingId?: string;
+  quoteId?: string;
 }): Promise<Document> {
   const storageKey = `${randomUUID()}.${input.ext}`;
   await fileStorage().put(storageKey, input.bytes);
@@ -66,6 +78,7 @@ export async function saveDocument(input: {
       sizeBytes: input.bytes.length,
       uploadedById: input.uploadedById,
       openingId: input.openingId,
+      quoteId: input.quoteId,
     },
   });
 }

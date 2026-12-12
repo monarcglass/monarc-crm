@@ -43,3 +43,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | 4 | A website enquiry creates a lead by itself | Done (CRM-hosted form at /enquire; link or embed it from Settings → Website enquiries) |
 | 5 | Sales moves leads through the pipeline board | Done (drag on desktop, Move to list on phones; Lost needs a reason) |
 | 6 | A measurer records each opening on their phone | Done (photos on local disk via one storage adapter until Sydney cloud storage is set up; wall types are placeholders) |
+| 7 | Sales logs a quote under a builder and attaches its PDF | Done (all quotes enter through importQuote in src/modules/quotes/import.ts) |

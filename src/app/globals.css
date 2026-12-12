@@ -129,3 +129,12 @@ ul.openings .size { font-size: 1.15rem; font-weight: 600; margin: 0.25rem 0; }
 .photos { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
 input[type="file"] { padding: 0.5rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Tables marked "stack" become one card per row on phones, with each cell labelled. */
+@media (max-width: 600px) {
+  table.stack thead { display: none; }
+  table.stack tr { display: block; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  table.stack td { display: flex; gap: 0.75rem; border: 0; padding: 0.15rem 0; }
+  table.stack td::before { content: attr(data-label); flex: 0 0 7.5rem; color: var(--grey); font-weight: 600; }
+  table.stack td:empty { display: none; }
+}

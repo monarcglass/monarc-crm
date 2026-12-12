@@ -8,13 +8,15 @@ export const PERMISSIONS = [
   "leads.manage", // log and work on leads they own
   "leads.all", // see every lead and choose its owner
   "measures.manage", // record sites and openings on leads they can work on
+  "quotes.manage", // log quotes and see the ones they own
+  "quotes.all", // see every quote
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // Permissions are per role, never per person (CLAUDE.md).
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   DIRECTOR: PERMISSIONS, // Director / admin: everything
-  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage"],
+  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage", "quotes.manage"],
   PROJECT_MANAGER: ["contacts.view"],
   DRAFTSPERSON: [],
   PRODUCTION_MANAGER: [],
