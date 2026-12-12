@@ -139,3 +139,11 @@ input[type="file"] { padding: 0.5rem; }
   table.stack td:empty { display: none; }
 }
 tr.superseded td { color: var(--grey); }
+/* Stat tiles: label, value, note. Text stays in text colours; gold marks the edge only. */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 0.5rem; }
+.tile { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 8px; padding: 0.75rem 0.9rem; }
+.tile-label { font-size: 0.85rem; color: var(--grey); }
+.tile-value { font-size: 1.4rem; font-weight: 600; margin: 0.15rem 0; font-variant-numeric: tabular-nums; }
+.tile-note { font-size: 0.85rem; color: var(--grey); }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.quote-group h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }

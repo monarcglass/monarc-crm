@@ -37,7 +37,7 @@ test.afterAll(() => db.$disconnect());
 test("Rev B saves, Rev A keeps its value and PDF, and totals count Rev B only", async ({ page }) => {
   await logIn(page, SALES.email, SALES.password, salesSecret);
   await page.goto(`/companies/${apexId}`);
-  await expect(page.getByTestId("quote-totals")).toContainText("$48,500.00");
+  await expect(page.getByRole("group", { name: "Quoted" })).toContainText("$48,500");
 
   await page.getByRole("link", { name: "New revision of Q-2027-0001" }).click();
   await expect(page.getByRole("heading", { name: "New revision of Q-2027-0001" })).toBeVisible();
@@ -50,12 +50,12 @@ test("Rev B saves, Rev A keeps its value and PDF, and totals count Rev B only", 
   await page.getByRole("button", { name: "Save Rev B" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/companies/${apexId}$`));
-  const table = page.getByRole("table", { name: "Quotes" });
+  const table = page.getByRole("region", { name: "Sent quotes" });
   const rowB = table.getByRole("row").filter({ hasText: "$46,200.00" });
   const rowA = table.getByRole("row").filter({ hasText: "$48,500.00" });
   await expect(rowB).toContainText("B");
   await expect(rowB).toContainText("20/01/2027");
-  await expect(rowA).toContainText("Superseded (Sent)");
+  await expect(rowA).toContainText("A (superseded)");
   await expect(rowA.getByRole("link", { name: /New revision/ })).toHaveCount(0);
   await expect(rowB.getByRole("link", { name: "New revision of Q-2027-0001" })).toBeVisible();
 
@@ -66,5 +66,7 @@ test("Rev B saves, Rev A keeps its value and PDF, and totals count Rev B only", 
   expect(Buffer.from(await pdfB.body())).toEqual(PDF_B);
 
   // Totals count Rev B only.
-  await expect(page.getByTestId("quote-totals")).toContainText("Total quoted: $46,200.00 ex GST across 1 quote");
+  const quoted = page.getByRole("group", { name: "Quoted" });
+  await expect(quoted).toContainText("$46,200");
+  await expect(quoted).toContainText("1 quote");
 });

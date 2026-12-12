@@ -62,7 +62,7 @@ describe("quote revisions", () => {
     // Listed by quote, newest revision first.
     expect(rows.map((q) => `${q.number} ${q.revision}`)).toEqual(["Q-2027-0001 B", "Q-2027-0001 A", "Q-2027-0002 A"]);
 
-    expect(await companyQuoteTotals(sam, apexId)).toEqual({ quoteCount: 2, totalQuotedCents: 4_620_000 + 1_000_000 });
+    expect((await companyQuoteTotals(sam, apexId)).quoted).toEqual({ count: 2, cents: 4_620_000 + 1_000_000 });
   });
 
   it("a revision must stay with the same builder and come after the latest", async () => {

@@ -45,3 +45,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | 6 | A measurer records each opening on their phone | Done (photos on local disk via one storage adapter until Sydney cloud storage is set up; wall types are placeholders) |
 | 7 | Sales logs a quote under a builder and attaches its PDF | Done (all quotes enter through importQuote in src/modules/quotes/import.ts) |
 | 8 | Sales logs a new revision of a quote | Done (earlier revisions kept and marked superseded; totals count latest only) |
+| 9 | Sales sees every quote under a builder | Done (grouped by status; won = Accepted, lost = Declined, win rate = won ÷ (won + lost)) |

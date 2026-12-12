@@ -40,12 +40,11 @@ test("a quote logged under a builder shows its number, value, sent date and PDF"
   await page.getByRole("button", { name: "Save quote" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/companies/${apexId}(#quotes)?$`));
-  const quotes = page.getByRole("table", { name: "Quotes" });
+  const quotes = page.getByRole("region", { name: "Sent quotes" });
   const row = quotes.getByRole("row", { name: /Q-2027-0001/ });
   await expect(row).toContainText("Q-2027-0001");
   await expect(row).toContainText("A");
   await expect(row).toContainText("$48,500.00");
-  await expect(row).toContainText("Sent");
   await expect(row).toContainText("10/01/2027");
 
   const pdfLink = row.getByRole("link", { name: "PDF of Q-2027-0001 Rev A" });
