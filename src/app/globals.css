@@ -138,3 +138,4 @@ input[type="file"] { padding: 0.5rem; }
   table.stack td::before { content: attr(data-label); flex: 0 0 7.5rem; color: var(--grey); font-weight: 600; }
   table.stack td:empty { display: none; }
 }
+tr.superseded td { color: var(--grey); }

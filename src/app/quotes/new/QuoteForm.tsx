@@ -5,13 +5,22 @@ import { logQuoteAction } from "@/modules/quotes/actions";
 
 type Option = { id: string; label: string };
 
-export function QuoteForm({ companies, leads, statuses, companyId, leadId, today }: {
+export type Revise = {
+  number: string;
+  revision: string;
+  companyId: string;
+  companyName: string;
+  v6Reference: string | null;
+};
+
+export function QuoteForm({ companies, leads, statuses, companyId, leadId, today, revise }: {
   companies: Option[];
   leads: Option[];
   statuses: { key: string; label: string }[];
   companyId?: string;
   leadId?: string;
   today: string;
+  revise?: Revise; // set when logging a new revision of an existing quote
 }) {
   const [state, action, pending] = useActionState(logQuoteAction, {});
   return (
@@ -19,18 +28,33 @@ export function QuoteForm({ companies, leads, statuses, companyId, leadId, today
       <div className="grid">
         <div>
           <label htmlFor="number" className="required">Quote number</label>
-          <input id="number" name="number" required autoCapitalize="characters" placeholder="As shown in MS Softech V6" />
+          <input
+            id="number"
+            name="number"
+            required
+            autoCapitalize="characters"
+            placeholder="As shown in MS Softech V6"
+            defaultValue={revise?.number}
+            readOnly={!!revise}
+          />
         </div>
         <div>
           <label htmlFor="revision" className="required">Revision</label>
-          <input id="revision" name="revision" defaultValue="A" required maxLength={2} autoCapitalize="characters" />
+          <input id="revision" name="revision" defaultValue={revise?.revision ?? "A"} required maxLength={2} autoCapitalize="characters" />
         </div>
         <div>
           <label htmlFor="companyId" className="required">Builder or client</label>
-          <select id="companyId" name="companyId" required defaultValue={companyId ?? ""}>
-            <option value="" disabled>Choose a company</option>
-            {companies.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </select>
+          {revise ? (
+            <>
+              <input id="companyId" value={revise.companyName} readOnly />
+              <input type="hidden" name="companyId" value={revise.companyId} />
+            </>
+          ) : (
+            <select id="companyId" name="companyId" required defaultValue={companyId ?? ""}>
+              <option value="" disabled>Choose a company</option>
+              {companies.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          )}
         </div>
         <div>
           <label htmlFor="value" className="required">Value (AUD ex GST)</label>
@@ -52,7 +76,7 @@ export function QuoteForm({ companies, leads, statuses, companyId, leadId, today
         </div>
         <div>
           <label htmlFor="v6Reference">MS Softech V6 reference</label>
-          <input id="v6Reference" name="v6Reference" />
+          <input id="v6Reference" name="v6Reference" defaultValue={revise?.v6Reference ?? ""} />
         </div>
         <div>
           <label htmlFor="leadId">Lead</label>
@@ -67,7 +91,7 @@ export function QuoteForm({ companies, leads, statuses, companyId, leadId, today
       <label htmlFor="notes">Notes</label>
       <textarea id="notes" name="notes" />
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : "Save quote"}</button>
+      <button className="primary" type="submit" disabled={pending}>{pending ? "Saving…" : revise ? `Save Rev ${revise.revision}` : "Save quote"}</button>
     </form>
   );
 }

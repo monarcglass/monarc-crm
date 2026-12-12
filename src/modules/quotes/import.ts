@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { LISTS } from "@/modules/lists/service";
 import { canWorkOn } from "@/modules/leads/service";
 import { saveDocument } from "@/modules/files/service";
-import { canLogQuotes } from "./access";
+import { canLogQuotes, canSeeQuote } from "./access";
+import { compareRevisions } from "./revisions";
 
 export class QuoteError extends Error {}
 
@@ -68,6 +69,22 @@ export async function importQuote(
 
   if (await db.quote.findUnique({ where: { number_revision: { number, revision } } })) {
     throw new QuoteError(`Quote ${number} Rev ${revision} is already logged.`);
+  }
+
+  // A new revision of an existing quote: same builder, later letter, and the
+  // person must be able to see the earlier revisions.
+  const earlier = await db.quote.findMany({ where: { number } });
+  if (earlier.length) {
+    if (earlier.some((q) => !canSeeQuote(actor, q))) {
+      throw new QuoteError(`Quote ${number} belongs to someone else.`);
+    }
+    if (earlier.some((q) => q.companyId !== company.id)) {
+      throw new QuoteError(`Quote ${number} is under another company. A revision must stay with the same builder or client.`);
+    }
+    const latest = earlier.map((q) => q.revision).sort(compareRevisions).at(-1)!;
+    if (compareRevisions(revision, latest) < 0) {
+      throw new QuoteError(`Quote ${number} is already at Rev ${latest}. A new revision must come after it.`);
+    }
   }
 
   const quote = await db.quote.create({

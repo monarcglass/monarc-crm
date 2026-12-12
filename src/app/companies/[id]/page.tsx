@@ -5,7 +5,7 @@ import { can } from "@/modules/auth/permissions";
 import { getCompany } from "@/modules/contacts/service";
 import { AppHeader } from "@/components/AppHeader";
 import { canLogQuotes } from "@/modules/quotes/access";
-import { quotesForCompany } from "@/modules/quotes/service";
+import { companyQuoteTotals, quotesForCompany } from "@/modules/quotes/service";
 import { formatAud } from "@/lib/money";
 import { formatDate } from "@/lib/format";
 
@@ -14,7 +14,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const company = await getCompany((await params).id);
   if (!company) notFound();
   const showQuotes = canLogQuotes(user);
-  const quotes = showQuotes ? await quotesForCompany(user, company.id) : [];
+  const [quotes, totals] = showQuotes
+    ? await Promise.all([quotesForCompany(user, company.id), companyQuoteTotals(user, company.id)])
+    : [[], null];
   return (
     <>
       <AppHeader user={user} />
@@ -60,21 +62,28 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               <h2 style={{ margin: 0 }}>Quotes</h2>
               <Link className="button" href={`/quotes/new?companyId=${company.id}`}>Log quote</Link>
             </div>
+            {totals && totals.quoteCount > 0 && (
+              <p data-testid="quote-totals">
+                Total quoted: <strong>{formatAud(totals.totalQuotedCents)}</strong> ex GST across{" "}
+                {totals.quoteCount} {totals.quoteCount === 1 ? "quote" : "quotes"}
+                <span className="muted"> (latest revisions only)</span>
+              </p>
+            )}
             <div className="card" style={{ overflowX: "auto" }}>
               {quotes.length === 0 ? (
                 <p className="muted">No quotes yet.</p>
               ) : (
                 <table aria-label="Quotes" className="stack">
                   <thead>
-                    <tr><th>Number</th><th>Rev</th><th>Value ex GST</th><th>Status</th><th>Sent</th><th>PDF</th></tr>
+                    <tr><th>Number</th><th>Rev</th><th>Value ex GST</th><th>Status</th><th>Sent</th><th>PDF</th><th></th></tr>
                   </thead>
                   <tbody>
                     {quotes.map((q) => (
-                      <tr key={q.id}>
+                      <tr key={q.id} className={q.isLatest ? undefined : "superseded"}>
                         <td data-label="Number" className="nowrap">{q.number}</td>
                         <td data-label="Rev">{q.revision}</td>
                         <td data-label="Value ex GST" className="nowrap">{formatAud(q.valueCents)}</td>
-                        <td data-label="Status">{q.status.label}</td>
+                        <td data-label="Status">{q.isLatest ? q.status.label : `Superseded (${q.status.label})`}</td>
                         <td data-label="Sent">{formatDate(q.sentDate)}</td>
                         <td data-label="PDF">
                           {q.documents[0] ? (
@@ -83,6 +92,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                             </a>
                           ) : (
                             <span className="muted">None</span>
+                          )}
+                        </td>
+                        <td>
+                          {q.isLatest && (
+                            <Link href={`/quotes/new?reviseId=${q.id}`} aria-label={`New revision of ${q.number}`}>
+                              New revision
+                            </Link>
                           )}
                         </td>
                       </tr>
