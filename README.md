@@ -33,6 +33,22 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 - `prisma/schema.prisma`: database records
 - `tests/unit`, `tests/e2e`: one e2e file per build step's done-when check
 
+## Connecting MYOB
+
+Accounting goes through one adapter (`src/modules/accounting/adapter.ts`); MYOB is the
+connector in use (`myob.ts`). Xero could be added later as another connector.
+
+1. Register the CRM as an app in MYOB's developer centre. Use the redirect address
+   `<APP_URL>/settings/accounting/callback`.
+2. Put the app's key and secret in the server's `MYOB_CLIENT_ID` and `MYOB_CLIENT_SECRET`.
+3. The production server must be able to reach `secure.myob.com` and `api.myob.com`.
+4. A director opens Settings → Accounting, presses **Connect to MYOB**, then chooses the
+   company file and enters the income account for deposits (e.g. 4-1000) and the GST code.
+5. Schedule `npm run accounting:sync` nightly to send anything that failed and read payments.
+
+The tests use a stand-in MYOB server (`tests/helpers/fake-myob.ts`). The connector has
+not yet been run against a real MYOB company file.
+
 ## Build progress
 
 | Step | Story | Status |
@@ -49,3 +65,4 @@ npm run test:e2e  # browser tests on desktop and phone sizes (Playwright)
 | 10 | Sales is reminded to follow up quotes | Done (home page; period in Settings → Quotes, default 7 days; Followed up restarts the clock) |
 | 11 | Sales converts an accepted quote into a job | Done (Accept + deposit + PM creates the job; Decline on builder page; job numbers from Settings → Quotes & jobs) |
 | 12 | Project manager adds a variation to a job | Done (job page; V01, V02… per job; job value = contract + approved variations; signed approval as PDF or photo) |
+| 13 | Deposit invoices to MYOB, payments back | Done (job creation raises the deposit invoice in MYOB under the builder; Accounts presses Check payment, or `npm run accounting:sync` nightly; connect in Settings → Accounting) |

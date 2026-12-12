@@ -11,6 +11,7 @@ export async function resetDatabase(db: PrismaClient) {
   await db.document.deleteMany();
   await db.jobContact.deleteMany();
   await db.variation.deleteMany();
+  await db.invoice.deleteMany();
   await db.job.deleteMany();
   await db.quote.deleteMany();
   await db.opening.deleteMany();

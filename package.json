@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:test:prepare": "DATABASE_URL=${TEST_DATABASE_URL:-postgresql://monarc:monarc@localhost:5432/monarc_test} prisma migrate deploy",
     "create-director": "tsx --env-file=.env scripts/create-director.ts",
+    "accounting:sync": "tsx --env-file=.env scripts/accounting-sync.ts",
     "test": "npm run db:test:prepare && vitest run",
     "test:e2e": "npm run db:test:prepare && playwright test --trace off",
     "test:all": "npm test && npm run test:e2e"

@@ -8,6 +8,8 @@ import { formatAud } from "@/lib/money";
 import { formatDate, todayInSydney } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
 import { VariationForm } from "./VariationForm";
+import { InvoiceCard } from "./InvoiceCard";
+import { canManageInvoices, invoicesForJob } from "@/modules/accounting/invoices";
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -18,6 +20,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const value = jobValue(job.contractValueCents, variations);
   const manage = canManageVariations(user, job);
   const statuses = manage ? await listOptions(LISTS.variationStatus) : [];
+  const invoices = await invoicesForJob(job.id);
   const { quote } = job;
   const pdf = quote.documents[0];
   return (
@@ -49,6 +52,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             )}
           </dl>
         </div>
+
+        {invoices.map((inv) => (
+          <section key={inv.id}>
+            <h2>Deposit invoice</h2>
+            <InvoiceCard invoice={inv} manage={canManageInvoices(user)} />
+          </section>
+        ))}
 
         <h2 id="variations">Variations</h2>
         <div className="card" style={{ overflowX: "auto" }}>

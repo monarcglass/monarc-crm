@@ -72,6 +72,7 @@ model Company {
   address      String?
   paymentTerms String?
   notes        String?
+  accountingId String? // customer card in the accounting system (MYOB UID)
   contacts     Contact[]
   jobs         Job[]
   leads        Lead[]
@@ -117,6 +118,7 @@ model Job {
   depositReceivedOn  DateTime     @db.Date
   contacts           JobContact[]
   variations         Variation[]
+  invoices           Invoice[]
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 }
@@ -281,4 +283,35 @@ model Variation {
   updatedAt   DateTime   @updatedAt
 
   @@unique([jobId, number])
+}
+
+enum InvoiceStatus {
+  NOT_SENT
+  UNPAID
+  PAID
+}
+
+// An invoice raised from the CRM and kept in step with the accounting system.
+model Invoice {
+  id             String        @id @default(cuid())
+  jobId          String
+  job            Job           @relation(fields: [jobId], references: [id])
+  kind           String        @default("DEPOSIT")
+  amountCents    Int // AUD including GST
+  issuedOn       DateTime      @db.Date
+  status         InvoiceStatus @default(NOT_SENT)
+  externalId     String? // the accounting system's id (MYOB UID)
+  externalNumber String? // the invoice number the accounting system gave it
+  balanceCents   Int?
+  dueDate        DateTime?     @db.Date
+  paidOn         DateTime?     @db.Date
+  lastError      String?
+  sendingAt      DateTime? // set while a send is in progress, so it is never sent twice
+  sentAt         DateTime?
+  checkedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([jobId])
+  @@index([status])
 }

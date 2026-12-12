@@ -62,11 +62,11 @@ test("accepting a quote and recording the deposit creates the job", async ({ pag
   await expect(page.getByRole("heading", { name: `Job J-${year}-0001` })).toBeVisible();
   const details = page.getByRole("definition");
   await expect(details.filter({ hasText: "Apex Builders" })).toHaveCount(1);
-  await expect(page.locator("dl")).toContainText("Deposit received");
-  await expect(page.locator("dl")).toContainText("$48,500.00 ex GST");
-  await expect(page.locator("dl")).toContainText("Q-2027-0001 Rev A");
-  await expect(page.locator("dl")).toContainText("$14,550.00 received");
-  await expect(page.locator("dl")).toContainText("Pat Manager");
+  await expect(page.getByLabel("Job details")).toContainText("Deposit received");
+  await expect(page.getByLabel("Job details")).toContainText("$48,500.00 ex GST");
+  await expect(page.getByLabel("Job details")).toContainText("Q-2027-0001 Rev A");
+  await expect(page.getByLabel("Job details")).toContainText("$14,550.00 received");
+  await expect(page.getByLabel("Job details")).toContainText("Pat Manager");
   const pdf = await page.request.get((await page.getByRole("link", { name: "Open quote PDF" }).getAttribute("href"))!);
   expect(Buffer.from(await pdf.body())).toEqual(PDF_SAMPLE);
 
@@ -88,7 +88,7 @@ test("accepting a quote and recording the deposit creates the job", async ({ pag
   await logIn(pm, PM.email, PM.password, pmSecret);
   await pm.getByRole("link", { name: "Jobs" }).click();
   await pm.getByRole("link", { name: `J-${year}-0001` }).click();
-  await expect(pm.locator("dl")).toContainText("$48,500.00 ex GST");
+  await expect(pm.getByLabel("Job details")).toContainText("$48,500.00 ex GST");
   const pmPdf = await pm.request.get((await pm.getByRole("link", { name: "Open quote PDF" }).getAttribute("href"))!);
   expect(pmPdf.status()).toBe(200);
   await ctx.close();

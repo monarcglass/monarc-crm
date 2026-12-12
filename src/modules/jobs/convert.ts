@@ -5,6 +5,7 @@ import { LISTS } from "@/modules/lists/service";
 import { canLogQuotes, canSeeQuote } from "@/modules/quotes/access";
 import { compareRevisions } from "@/modules/quotes/revisions";
 import { jobNumberFormat, nextNumber } from "./numbering";
+import { sendInvoice } from "@/modules/accounting/invoices";
 
 export class ConvertError extends Error {}
 
@@ -30,6 +31,8 @@ export type DepositInput = { depositCents: number; depositReceivedOn: Date; proj
  * Marks the quote Accepted and, with the deposit recorded, creates its job:
  * linked to the builder, carrying the quote's number (via the quote), value and PDF.
  * The lead, if any, moves to Won. All or nothing.
+ * A deposit invoice is recorded with the job and then sent to the accounting
+ * system; if that send fails the job still stands and the invoice can be resent.
  */
 export async function acceptQuoteAndCreateJob(
   actor: Actor,
@@ -54,11 +57,20 @@ export async function acceptQuoteAndCreateJob(
   if (!pm?.active || !["PROJECT_MANAGER", "DIRECTOR"].includes(pm.role)) {
     throw new ConvertError("Choose the project manager.");
   }
+  const pmId = pm.id;
 
   const format = await jobNumberFormat();
   const year = Number(todayInSydney().slice(0, 4));
 
   // Two people converting at once could pick the same number; retry on a clash.
+  const job = await createWithRetry();
+  const invoice = await db.invoice.findFirst({ where: { jobId: job.id, kind: "DEPOSIT" } });
+  if (invoice) {
+    await sendInvoice(invoice.id).catch((e) => console.error("Deposit invoice not sent", e));
+  }
+  return job;
+
+  async function createWithRetry(): Promise<Job> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await db.$transaction(async (tx) => {
@@ -76,10 +88,13 @@ export async function acceptQuoteAndCreateJob(
             companyId: quote.companyId,
             quoteId: quote.id,
             contractValueCents: quote.valueCents,
-            projectManagerId: pm.id,
+            projectManagerId: pmId,
             stageId: firstStage.id,
             depositCents: input.depositCents,
             depositReceivedOn: input.depositReceivedOn,
+            invoices: {
+              create: { kind: "DEPOSIT", amountCents: input.depositCents, issuedOn: input.depositReceivedOn },
+            },
           },
         });
       });
@@ -87,6 +102,7 @@ export async function acceptQuoteAndCreateJob(
       const clash = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
       if (!clash || attempt >= 3) throw e;
     }
+  }
   }
 }
 

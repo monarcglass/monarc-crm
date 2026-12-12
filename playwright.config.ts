@@ -22,6 +22,11 @@ export default defineConfig({
       SESSION_SECRET: "test-session-secret-at-least-32-characters-long",
       INSECURE_COOKIES: "1",
       FILE_STORAGE_DIR: "storage-test",
+      // MYOB is played by a stand-in server the accounting tests start on this port.
+      MYOB_CLIENT_ID: "test-client-id",
+      MYOB_CLIENT_SECRET: "test-client-secret",
+      MYOB_API_BASE: "http://127.0.0.1:3199/accountright",
+      MYOB_AUTH_BASE: "http://127.0.0.1:3199/oauth2",
     },
   },
 });

@@ -5,6 +5,10 @@ export const SETTINGS = {
   websiteLeadOwnerId: "website_lead_owner_id",
   quoteFollowUpDays: "quote_follow_up_days",
   jobNumberFormat: "job_number_format",
+  myobTokens: "myob_tokens",
+  myobCompanyFileId: "myob_company_file_id",
+  myobIncomeAccount: "myob_income_account",
+  myobGstCode: "myob_gst_code",
 } as const;
 type SettingKey = (typeof SETTINGS)[keyof typeof SETTINGS];
 
