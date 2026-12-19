@@ -156,3 +156,20 @@ td.actions { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; }
 td.actions form { display: inline; }
 button.link { background: none; border: 0; padding: 0; font: inherit; color: #7a6330; text-decoration: underline; cursor: pointer; }
 @media (max-width: 600px) { table.stack td.actions::before { content: ""; } }
+/* Clock on / off: one big button, easy to hit on a phone. */
+.clock-card { border-left: 4px solid var(--line); }
+.clock-card.is-on { border-left-color: var(--gold); }
+.clock-status { margin: 0 0 0.75rem; font-size: 1.05rem; }
+button.clock-button {
+  width: 100%; max-width: 360px; padding: 1rem; font-size: 1.25rem; font-weight: 700;
+  border-radius: 8px; border: 0; cursor: pointer; background: var(--gold); color: var(--charcoal);
+}
+button.clock-button.off { background: var(--charcoal); color: #fff; }
+@media (max-width: 600px) { button.clock-button { max-width: none; } }
+.week-nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.5rem; }
+table.hours-grid th, table.hours-grid td { white-space: nowrap; }
+table.hours-grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+table.hours-grid tr.selected td { background: #f6f1e6; }
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 0.05rem 0.5rem; margin-left: 0.4rem; vertical-align: middle; }
+.pill.on { background: #e3efe3; color: #2d6a2d; }
+.pill.warn { background: #f6e3e3; color: var(--error); }

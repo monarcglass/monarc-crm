@@ -37,6 +37,8 @@ model User {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   leads        Lead[]
+  timeEntries  TimeEntry[] @relation("TimeEntryUser")
+  timeEdits    TimeEntry[] @relation("TimeEntryEditedBy")
 }
 
 // Dropdown lists the director can edit in settings (docs/build-guide.md, "Phase 1 fields").
@@ -314,4 +316,24 @@ model Invoice {
 
   @@index([jobId])
   @@index([status])
+}
+
+// One shift of work: clocked on, then clocked off. clockOff is empty while the
+// person is still on. A person can have only one open shift (partial unique
+// index in the migration). Shifts belong to the Sydney day they started on.
+model TimeEntry {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation("TimeEntryUser", fields: [userId], references: [id])
+  clockOn    DateTime
+  clockOff   DateTime?
+  // Set when a manager adds or corrects the shift, so changes are traceable.
+  editedById String?
+  editedBy   User?     @relation("TimeEntryEditedBy", fields: [editedById], references: [id])
+  editedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, clockOn])
+  @@index([clockOn])
 }

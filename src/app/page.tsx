@@ -6,16 +6,31 @@ import { formatAud } from "@/lib/money";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
 import { FollowUpButton } from "./FollowUpButton";
+import { ClockCard } from "./time/ClockCard";
+import { canClock, openShift, shiftsForWeek } from "@/modules/timesheets/service";
+import { formatClock, formatMinutes, sydneyDate, weekStart } from "@/modules/timesheets/time";
 
 export default async function Home() {
   const user = await requireUser();
   const showQuotes = canLogQuotes(user);
-  const [due, days] = showQuotes ? await Promise.all([followUpsDue(user), followUpDays()]) : [[], 0];
+  const showClock = canClock(user);
+  const [[due, days], open, week] = await Promise.all([
+    showQuotes ? Promise.all([followUpsDue(user), followUpDays()]) : Promise.resolve([[], 0] as const),
+    showClock ? openShift(user.id) : null,
+    showClock ? shiftsForWeek(user, user.id, weekStart(sydneyDate(new Date()))) : null,
+  ]);
   return (
     <>
       <AppHeader user={user} />
       <main>
         <h1>Welcome, {user.name}</h1>
+        {showClock && (
+          <ClockCard
+            onSinceMs={open ? open.clockOn.getTime() : null}
+            onSinceLabel={open ? formatClock(open.clockOn) : null}
+            weekTotal={formatMinutes(week?.totalMinutes ?? 0)}
+          />
+        )}
         {showQuotes && (
           <section aria-label="Quotes to follow up">
             <h2>Quotes to follow up {due.length > 0 && <span className="count">{due.length}</span>}</h2>

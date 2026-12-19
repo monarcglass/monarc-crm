@@ -14,19 +14,21 @@ export const PERMISSIONS = [
   "jobs.assigned", // see the jobs they are project manager on
   "variations.manage", // add and update variations on jobs they manage
   "invoices.manage", // send invoices to the accounting system and check payments
+  "time.clock", // clock on and off, and see their own hours
+  "time.all", // see everyone's hours, add missed shifts and correct times
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 // Permissions are per role, never per person (CLAUDE.md).
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   DIRECTOR: PERMISSIONS, // Director / admin: everything
-  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage", "quotes.manage", "jobs.view"],
-  PROJECT_MANAGER: ["contacts.view", "jobs.assigned", "variations.manage"],
-  DRAFTSPERSON: [],
-  PRODUCTION_MANAGER: [],
-  PURCHASING: [],
-  INSTALLER: [],
-  ACCOUNTS: ["contacts.view", "jobs.view", "invoices.manage"],
+  SALES: ["contacts.view", "contacts.manage", "leads.manage", "measures.manage", "quotes.manage", "jobs.view", "time.clock"],
+  PROJECT_MANAGER: ["contacts.view", "jobs.assigned", "variations.manage", "time.clock"],
+  DRAFTSPERSON: ["time.clock"],
+  PRODUCTION_MANAGER: ["time.clock"],
+  PURCHASING: ["time.clock"],
+  INSTALLER: ["time.clock"],
+  ACCOUNTS: ["contacts.view", "jobs.view", "invoices.manage", "time.clock", "time.all"],
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

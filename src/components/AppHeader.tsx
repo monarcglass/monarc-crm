@@ -3,6 +3,7 @@ import type { User } from "@prisma/client";
 import { can, ROLE_LABELS } from "@/modules/auth/permissions";
 import { canSeeJobs } from "@/modules/jobs/service";
 import { logout } from "@/modules/auth/actions";
+import { canClock } from "@/modules/timesheets/service";
 
 export function AppHeader({ user }: { user: User }) {
   return (
@@ -13,6 +14,7 @@ export function AppHeader({ user }: { user: User }) {
         {canSeeJobs(user) && <Link href="/jobs">Jobs</Link>}
         {can(user.role, "contacts.view") && <Link href="/companies">Companies</Link>}
         {can(user.role, "contacts.view") && <Link href="/contacts">Contacts</Link>}
+        {canClock(user) && <Link href="/time">Hours</Link>}
         {can(user.role, "settings.manage") && <Link href="/settings/users">Settings</Link>}
         <span className="who">
           {user.name} · {ROLE_LABELS[user.role]}
