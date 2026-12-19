@@ -10,6 +10,9 @@ import { AppHeader } from "@/components/AppHeader";
 import { VariationForm } from "./VariationForm";
 import { InvoiceCard } from "./InvoiceCard";
 import { canManageInvoices, invoicesForJob } from "@/modules/accounting/invoices";
+import { canViewTime } from "@/modules/time/workers";
+import { minutesOnJob } from "@/modules/time/timesheets";
+import { formatHours } from "@/modules/time/sydney";
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -21,6 +24,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const manage = canManageVariations(user, job);
   const statuses = manage ? await listOptions(LISTS.variationStatus) : [];
   const invoices = await invoicesForJob(job.id);
+  const minutes = canViewTime(user) ? await minutesOnJob(job.id) : null;
   const { quote } = job;
   const pdf = quote.documents[0];
   return (
@@ -40,6 +44,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <><dt>Awaiting approval</dt><dd>{formatAud(value.pendingCents)} (not in job value)</dd></>
             )}
             <dt>Project manager</dt><dd>{job.projectManager.name}</dd>
+            {minutes !== null && <><dt>Hours logged</dt><dd data-testid="job-hours">{formatHours(minutes)}</dd></>}
             <dt>Deposit</dt><dd>{formatAud(job.depositCents)} received {formatDate(job.depositReceivedOn)}</dd>
             <dt>Quote</dt><dd>{quote.number} Rev {quote.revision}</dd>
             <dt>Quote PDF</dt>

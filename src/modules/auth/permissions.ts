@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   "jobs.assigned", // see the jobs they are project manager on
   "variations.manage", // add and update variations on jobs they manage
   "invoices.manage", // send invoices to the accounting system and check payments
+  "time.view", // see workers' timesheets and hours on every job
+  "time.manage", // add workers, give out their clock links and PINs, correct time entries
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -26,7 +28,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   PRODUCTION_MANAGER: [],
   PURCHASING: [],
   INSTALLER: [],
-  ACCOUNTS: ["contacts.view", "jobs.view", "invoices.manage"],
+  ACCOUNTS: ["contacts.view", "jobs.view", "invoices.manage", "time.view"],
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

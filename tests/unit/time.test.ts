@@ -1,0 +1,190 @@
+// Time tracking: workers clock on and off on site from a private link and PIN,
+// without a CRM login. The director corrects time; accounts can only see it.
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { Job, User } from "@prisma/client";
+import { db } from "@/lib/db";
+import {
+  addWorker, LOCK_MINUTES, MAX_TRIES, newWorkerLink, setWorkerActive, setWorkerPin, TimeError, workerByToken,
+} from "@/modules/time/workers";
+import { clockOff, clockOn, openJobsForClock, parseBreakMinutes } from "@/modules/time/clock";
+import { correctEntry, minutesOnJob, weekTimesheet, workedMinutes } from "@/modules/time/timesheets";
+import { formatHours, fromSydney, mondayOf, sydneyDate, toSydneyInput, weekRange } from "@/modules/time/sydney";
+import { can } from "@/modules/auth/permissions";
+import { createTestJob, createTestUser, resetDatabase } from "../helpers/db";
+
+const at = (local: string) => fromSydney(local)!;
+const NEXT_DAY = fromSydney("2027-03-02T09:00")!; // "now" for corrections to 01/03/2027
+let director: User, accounts: User, sales: User, job: Job, token: string, workerId: string;
+
+beforeEach(async () => {
+  await resetDatabase(db);
+  const pw = "password-12345";
+  ({ user: director } = await createTestUser(db, { email: "d@x.au", name: "Dana", role: "DIRECTOR", password: pw }));
+  ({ user: accounts } = await createTestUser(db, { email: "a@x.au", name: "Ali", role: "ACCOUNTS", password: pw }));
+  ({ user: sales } = await createTestUser(db, { email: "s@x.au", name: "Sam", role: "SALES", password: pw }));
+  const typeId = (await db.listOption.findUniqueOrThrow({ where: { list_key: { list: "company_type", key: "BUILDER" } } })).id;
+  const apex = await db.company.create({ data: { name: "Apex Builders", typeId } });
+  job = await createTestJob(db, { number: "J-2027-0001", companyId: apex.id });
+  const added = await addWorker(director, { name: "Wes Worker", phone: "0400 000 000", pin: "4821" });
+  token = added.token;
+  workerId = added.worker.id;
+});
+afterAll(() => db.$disconnect());
+
+describe("done when: a worker clocks on and off from their link and PIN, with no login", () => {
+  it("records the time against the job, less the break", async () => {
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const entry = await clockOff(token, "4821", 30, at("2027-03-01T15:30"));
+    expect(entry).toMatchObject({ workerId, jobId: job.id, breakMinutes: 30 });
+    expect(workedMinutes(entry)).toBe(480);
+    expect(formatHours(workedMinutes(entry))).toBe("8.00");
+    expect(await minutesOnJob(job.id)).toBe(480);
+  });
+
+  it("a wrong PIN records nothing", async () => {
+    await expect(clockOn(token, "1111", job.id)).rejects.toThrow("Wrong PIN");
+    expect(await db.timeEntry.count()).toBe(0);
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    await expect(clockOff(token, "1111", 0, at("2027-03-01T15:00"))).rejects.toThrow("Wrong PIN");
+    expect((await db.timeEntry.findFirstOrThrow()).clockOffAt).toBeNull();
+  });
+
+  it("an unknown or replaced link does nothing", async () => {
+    await expect(clockOn("x".repeat(32), "4821", job.id)).rejects.toThrow("no longer works");
+    const fresh = await newWorkerLink(director, workerId);
+    expect(await workerByToken(token)).toBeNull();
+    await expect(clockOn(token, "4821", job.id)).rejects.toThrow("no longer works");
+    await clockOn(fresh, "4821", job.id);
+    expect(await db.timeEntry.count()).toBe(1);
+  });
+
+  it("a worker who has left cannot clock on", async () => {
+    await setWorkerActive(director, workerId, false);
+    await expect(clockOn(token, "4821", job.id)).rejects.toThrow("no longer works");
+  });
+
+  it("only stores a hash of the link", async () => {
+    const w = await db.worker.findUniqueOrThrow({ where: { id: workerId } });
+    expect(w.linkTokenHash).not.toContain(token);
+    expect(w.pinHash).not.toContain("4821");
+  });
+});
+
+describe("clocking rules", () => {
+  it("cannot clock on twice, even with two taps at once", async () => {
+    const results = await Promise.allSettled([clockOn(token, "4821", job.id), clockOn(token, "4821", job.id)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await db.timeEntry.count()).toBe(1);
+  });
+
+  it("cannot clock off when not clocked on", async () => {
+    await expect(clockOff(token, "4821", 0)).rejects.toThrow("not clocked on");
+  });
+
+  it("closed jobs are not offered and cannot be clocked on to", async () => {
+    const closed = await db.listOption.findUniqueOrThrow({ where: { list_key: { list: "job_stage", key: "CLOSED" } } });
+    expect((await openJobsForClock()).map((j) => j.number)).toEqual(["J-2027-0001"]);
+    await db.job.update({ where: { id: job.id }, data: { stageId: closed.id } });
+    expect(await openJobsForClock()).toEqual([]);
+    await expect(clockOn(token, "4821", job.id)).rejects.toThrow("not open");
+  });
+
+  it("a break cannot be longer than the time on", async () => {
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    await expect(clockOff(token, "4821", 60, at("2027-03-01T07:30"))).rejects.toThrow("break");
+  });
+
+  it("break minutes must be whole minutes up to 10 hours", () => {
+    expect(parseBreakMinutes("")).toBe(0);
+    expect(parseBreakMinutes(" 45 ")).toBe(45);
+    for (const bad of ["-5", "1.5", "abc", "601"]) expect(() => parseBreakMinutes(bad)).toThrow(TimeError);
+  });
+
+  it(`locks the worker for ${LOCK_MINUTES} minutes after ${MAX_TRIES} wrong PINs`, async () => {
+    const now = at("2027-03-01T07:00");
+    for (let i = 0; i < MAX_TRIES; i++) await expect(clockOn(token, "0000", job.id, now)).rejects.toThrow("Wrong PIN");
+    await expect(clockOn(token, "4821", job.id, now)).rejects.toThrow("Too many wrong PINs");
+    const later = new Date(now.getTime() + LOCK_MINUTES * 60_000 + 1000);
+    await clockOn(token, "4821", job.id, later);
+    expect(await db.timeEntry.count()).toBe(1);
+  });
+
+  it("a new PIN from the office replaces the old one and lifts a lock", async () => {
+    for (let i = 0; i < MAX_TRIES; i++) await expect(clockOn(token, "0000", job.id)).rejects.toThrow();
+    await setWorkerPin(director, workerId, "9090");
+    await expect(clockOn(token, "4821", job.id)).rejects.toThrow("Wrong PIN");
+    await clockOn(token, "9090", job.id);
+  });
+
+  it("PINs must be 4 digits", async () => {
+    for (const pin of ["123", "12345", "abcd"]) {
+      await expect(addWorker(director, { name: "X", pin })).rejects.toThrow("4 digits");
+    }
+  });
+});
+
+describe("timesheets", () => {
+  it("totals each worker's hours for the Sydney week, Monday to Sunday", async () => {
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00")); // Monday
+    await clockOff(token, "4821", 30, at("2027-03-01T15:30"));
+    await clockOn(token, "4821", job.id, at("2027-03-07T07:00")); // Sunday
+    await clockOff(token, "4821", 0, at("2027-03-07T11:00"));
+    await clockOn(token, "4821", job.id, at("2027-03-08T00:30")); // next Monday, just after midnight
+    await clockOff(token, "4821", 0, at("2027-03-08T01:30"));
+    const week = await weekTimesheet(director, "2027-03-01");
+    expect(week.entries).toHaveLength(2);
+    expect(week.totals).toEqual([{ workerId, name: "Wes Worker", minutes: 720, open: false }]);
+  });
+
+  it("accounts can see timesheets; sales cannot", async () => {
+    await expect(weekTimesheet(accounts, "2027-03-01")).resolves.toBeTruthy();
+    await expect(weekTimesheet(sales, "2027-03-01")).rejects.toThrow(TimeError);
+  });
+
+  it("the director corrects a forgotten clock-off and is recorded as the editor", async () => {
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const fixed = await correctEntry(director, entry.id, {
+      jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-01T15:30"), breakMinutes: 60,
+    }, NEXT_DAY);
+    expect(workedMinutes(fixed)).toBe(450);
+    expect(fixed.editedById).toBe(director.id);
+  });
+
+  it("accounts and sales cannot correct time", async () => {
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const input = { jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-01T15:00"), breakMinutes: 0 };
+    for (const u of [accounts, sales]) await expect(correctEntry(u, entry.id, input, NEXT_DAY)).rejects.toThrow(TimeError);
+    expect(can("ACCOUNTS", "time.manage")).toBe(false);
+    expect(can("ACCOUNTS", "time.view")).toBe(true);
+    expect(can("DIRECTOR", "time.manage")).toBe(true);
+  });
+
+  it("rejects corrections with clock-off before clock-on or in the future", async () => {
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    await expect(correctEntry(director, entry.id, {
+      jobId: job.id, clockOnAt: at("2027-03-01T15:00"), clockOffAt: at("2027-03-01T07:00"), breakMinutes: 0,
+    }, NEXT_DAY)).rejects.toThrow("after clock on");
+    await expect(correctEntry(director, entry.id, {
+      jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-02T10:00"), breakMinutes: 0,
+    }, NEXT_DAY)).rejects.toThrow("future");
+  });
+});
+
+describe("Sydney time", () => {
+  it("converts wall times both ways, across daylight saving", () => {
+    expect(at("2027-01-15T07:00").toISOString()).toBe("2027-01-14T20:00:00.000Z"); // AEDT, +11
+    expect(at("2027-06-15T07:00").toISOString()).toBe("2027-06-14T21:00:00.000Z"); // AEST, +10
+    expect(toSydneyInput(at("2027-06-15T07:05"))).toBe("2027-06-15T07:05");
+    expect(sydneyDate(new Date("2027-06-14T21:00:00Z"))).toBe("2027-06-15");
+    expect(fromSydney("15/06/2027")).toBeNull();
+    expect(fromSydney("2027-02-30")).toBeNull();
+  });
+
+  it("weeks start on Monday", () => {
+    expect(mondayOf("2027-03-07")).toBe("2027-03-01"); // Sunday
+    expect(mondayOf("2027-03-01")).toBe("2027-03-01");
+    const hours = (w: string) => { const { from, to } = weekRange(w); return (to.getTime() - from.getTime()) / 3_600_000; };
+    expect(hours("2027-04-05")).toBe(168);
+    expect(hours("2027-03-29")).toBe(169); // daylight saving ends on Sunday 04/04/2027
+  });
+});

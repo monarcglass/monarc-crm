@@ -11,6 +11,7 @@ export function AppHeader({ user }: { user: User }) {
       <nav>
         {(can(user.role, "leads.manage") || can(user.role, "leads.all")) && <Link href="/leads">Leads</Link>}
         {canSeeJobs(user) && <Link href="/jobs">Jobs</Link>}
+        {can(user.role, "time.view") && <Link href="/timesheets">Timesheets</Link>}
         {can(user.role, "contacts.view") && <Link href="/companies">Companies</Link>}
         {can(user.role, "contacts.view") && <Link href="/contacts">Contacts</Link>}
         {can(user.role, "settings.manage") && <Link href="/settings/users">Settings</Link>}

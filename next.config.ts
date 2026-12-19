@@ -23,6 +23,15 @@ const nextConfig: NextConfig = {
         source: "/enquire",
         headers: [{ key: "Content-Security-Policy", value: `frame-ancestors 'self' ${websiteOrigins}` }],
       },
+      {
+        // Workers' clock links carry a secret: never pass it on to other sites or search engines.
+        source: "/clock/:token*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
 };
