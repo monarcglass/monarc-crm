@@ -30,7 +30,7 @@ export type DepositInput = { depositCents: number; depositReceivedOn: Date; proj
 /**
  * Marks the quote Accepted and, with the deposit recorded, creates its job:
  * linked to the builder, carrying the quote's number (via the quote), value and PDF.
- * The lead, if any, moves to Won. All or nothing.
+ * The lead, if any, moves to Won and its contact is put on the job. All or nothing.
  * A deposit invoice is recorded with the job and then sent to the accounting
  * system; if that send fails the job still stands and the invoice can be resent.
  */
@@ -77,9 +77,11 @@ export async function acceptQuoteAndCreateJob(
           const accepted = await option(tx, LISTS.quoteStatus, "ACCEPTED");
           const firstStage = await option(tx, LISTS.jobStage, "DEPOSIT_RECEIVED");
           await tx.quote.update({ where: { id: quote.id }, data: { statusId: accepted.id } });
+          let leadContactId: string | null = null;
           if (quote.leadId) {
             const won = await option(tx, LISTS.leadStage, "WON");
-            await tx.lead.update({ where: { id: quote.leadId }, data: { stageId: won.id, lostReasonId: null } });
+            const lead = await tx.lead.update({ where: { id: quote.leadId }, data: { stageId: won.id, lostReasonId: null } });
+            leadContactId = lead.contactId;
           }
           const used = await tx.job.findMany({ select: { number: true } });
           return tx.job.create({
@@ -95,6 +97,8 @@ export async function acceptQuoteAndCreateJob(
               invoices: {
                 create: { kind: "DEPOSIT", amountCents: input.depositCents, issuedOn: input.depositReceivedOn },
               },
+              // The person who made the enquiry starts on the job, so it shows in their history.
+              contacts: leadContactId ? { create: { contactId: leadContactId } } : undefined,
             },
           });
         });

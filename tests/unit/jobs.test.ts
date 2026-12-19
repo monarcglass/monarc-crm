@@ -2,7 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import { acceptQuoteAndCreateJob, ConvertError, declineQuote } from "@/modules/jobs/convert";
-import { canSeeJob, getJobFor } from "@/modules/jobs/service";
+import { canSeeJob, contactsOnJob, getJobFor } from "@/modules/jobs/service";
+import { contactHistory } from "@/modules/contacts/history";
 import { checkFormat, nextNumber, setJobNumberFormat } from "@/modules/jobs/numbering";
 import { dateOnly, todayInSydney } from "@/lib/format";
 import { createTestUser, resetDatabase } from "../helpers/db";
@@ -60,6 +61,20 @@ describe("converting an accepted quote into a job", () => {
     expect(after.status.key).toBe("ACCEPTED");
     const lead = await db.lead.findUniqueOrThrow({ where: { id: leadId }, include: { stage: true } });
     expect(lead.stage.key).toBe("WON");
+  });
+
+  it("puts the enquiry's contact on the job, so the job shows in their history", async () => {
+    const job = await acceptQuoteAndCreateJob(sam, (await quote(sam, "Q-1")).id, deposit(), TODAY);
+    const people = await contactsOnJob(job.id);
+    expect(people.map((c) => `${c.firstName} ${c.lastName}`)).toEqual(["Ben Build"]);
+    expect((await contactHistory(sam, people[0].id)).map((h) => h.title)).toEqual([`Job ${job.number}`]);
+  });
+
+  it("a quote with no enquiry behind it makes a job with no one on it yet", async () => {
+    const q = await quote(sam, "Q-1");
+    await db.quote.update({ where: { id: q.id }, data: { leadId: null } });
+    const job = await acceptQuoteAndCreateJob(sam, q.id, deposit(), TODAY);
+    expect(await contactsOnJob(job.id)).toEqual([]);
   });
 
   it("numbers jobs in order", async () => {
