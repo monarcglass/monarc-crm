@@ -59,8 +59,8 @@ not yet been run against a real MYOB company file.
 
 | Step | Story | Status |
 | --- | --- | --- |
-| 1 | Director logs in with two-factor and adds one user per role | Done |
-| 2 | Sales adds a company and its contacts | Done (jobs are linked by test data until Step 11 adds job screens) |
+| 1 | Director logs in with two-factor and adds one user per role | Done (5 wrong codes in a row lock that login for 15 minutes) |
+| 2 | Sales adds a company and its contacts | Done (contacts are linked to jobs under "People on this job" on the job page) |
 | 3 | Sales logs a new enquiry with its source | Done |
 | 4 | A website enquiry creates a lead by itself | Done (CRM-hosted form at /enquire; link or embed it from Settings → Website enquiries) |
 | 5 | Sales moves leads through the pipeline board | Done (drag on desktop, Move to list on phones; Lost needs a reason) |
@@ -72,3 +72,4 @@ not yet been run against a real MYOB company file.
 | 11 | Sales converts an accepted quote into a job | Done (Accept + deposit + PM creates the job; Decline on builder page; job numbers from Settings → Quotes & jobs) |
 | 12 | Project manager adds a variation to a job | Done (job page; V01, V02… per job; job value = contract + approved variations; signed approval as PDF or photo) |
 | 13 | Deposit invoices to MYOB, payments back | Done (job creation raises the deposit invoice in MYOB under the builder; Accounts presses Check payment, or `npm run accounting:sync` nightly; connect in Settings → Accounting) |
+| 14 | Workers track time on site without logging in | Done (Settings → Workers gives each worker a private link and 4-digit PIN; they clock on to an open job and off with an unpaid break; Timesheets shows hours per worker by week, Monday to Sunday, Sydney time; the director corrects entries, Accounts can only view; 5 wrong PINs lock clocking for 15 minutes; pay rate and on-cost % per worker, and labour cost (hours × rate × (1 + on-cost)) on timesheets and job pages, are director-only; each entry keeps the rate and on-cost it closed with) |

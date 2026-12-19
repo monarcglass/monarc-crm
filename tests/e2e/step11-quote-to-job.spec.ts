@@ -67,6 +67,8 @@ test("accepting a quote and recording the deposit creates the job", async ({ pag
   await expect(page.getByLabel("Job details")).toContainText("Q-2027-0001 Rev A");
   await expect(page.getByLabel("Job details")).toContainText("$14,550.00 received");
   await expect(page.getByLabel("Job details")).toContainText("Pat Manager");
+  // The person who made the enquiry is already on the job.
+  await expect(page.getByRole("table", { name: "People on this job" })).toContainText("Ben Build");
   const pdf = await page.request.get((await page.getByRole("link", { name: "Open quote PDF" }).getAttribute("href"))!);
   expect(Buffer.from(await pdf.body())).toEqual(PDF_SAMPLE);
 

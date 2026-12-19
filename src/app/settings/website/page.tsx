@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { appOrigin } from "@/lib/origin";
 import { requirePermission } from "@/modules/auth/session";
 import { possibleOwners } from "@/modules/leads/service";
 import { websiteLeadOwner } from "@/modules/website/service";
@@ -9,8 +9,7 @@ import { OwnerForm } from "./OwnerForm";
 
 export default async function WebsiteSettingsPage() {
   const user = await requirePermission("settings.manage");
-  const [owners, owner, h] = await Promise.all([possibleOwners(), websiteLeadOwner(), headers()]);
-  const origin = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const [owners, owner, origin] = await Promise.all([possibleOwners(), websiteLeadOwner(), appOrigin()]);
   const formUrl = `${origin}/enquire`;
   const embed = `<iframe src="${formUrl}" title="Enquire with MONARC" style="width:100%;min-height:900px;border:0"></iframe>`;
   return (

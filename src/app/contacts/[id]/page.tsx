@@ -11,7 +11,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const user = await requirePermission("contacts.view");
   const contact = await getContact((await params).id);
   if (!contact) notFound();
-  const history = await contactHistory(contact.id);
+  const history = await contactHistory(user, contact.id);
   return (
     <>
       <AppHeader user={user} />
@@ -46,7 +46,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
                 {history.map((h) => (
                   <tr key={`${h.kind}-${h.id}`}>
                     <td>{formatDate(h.date)}</td>
-                    <td className="nowrap">{h.title}</td>
+                    <td className="nowrap"><Link href={`/jobs/${h.id}`}>{h.title}</Link></td>
                     <td>{h.companyName}</td>
                   </tr>
                 ))}

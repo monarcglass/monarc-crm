@@ -93,6 +93,9 @@ test.describe("on a phone", () => {
     expect(mine.status()).toBe(200);
     expect(mine.headers()["content-type"]).toBe("image/png");
     expect(Buffer.from(await mine.body())).toEqual(PNG_1X1);
+    // A browser that already has the photo is told so instead of being sent it again.
+    const again = await page.request.get(`/files/${photoId}`, { headers: { "If-None-Match": mine.headers()["etag"] } });
+    expect(again.status()).toBe(304);
 
     const otherContext = await browser.newContext();
     const other = await otherContext.newPage();

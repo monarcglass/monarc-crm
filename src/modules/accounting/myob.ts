@@ -154,8 +154,14 @@ export class MyobAdapter implements AccountingAdapter {
       },
     });
     const externalId = this.createdUid(res);
-    const saved = await (await this.call(`/Sale/Invoice/Service/${externalId}`)).json();
-    return { externalId, externalNumber: String(saved?.Number ?? "") };
+    // MYOB now holds the invoice. If reading its number back fails, still report it as
+    // created: throwing here would leave it "not sent" and a retry would raise it twice.
+    try {
+      const saved = await (await this.call(`/Sale/Invoice/Service/${externalId}`)).json();
+      return { externalId, externalNumber: String(saved?.Number ?? "") };
+    } catch {
+      return { externalId, externalNumber: "" };
+    }
   }
 
   async paymentStatus(externalId: string): Promise<PaymentStatus> {
@@ -166,6 +172,7 @@ export class MyobAdapter implements AccountingAdapter {
       balanceCents,
       dueDate: parseDate(inv?.Terms?.DueDate),
       paidOn: parseDate(inv?.LastPaymentDate),
+      externalNumber: String(inv?.Number ?? ""),
     };
   }
 }
@@ -174,6 +181,7 @@ export class MyobAdapter implements AccountingAdapter {
 export async function listCompanyFiles(clientId: string, accessToken: string, http: Fetch = fetch) {
   const res = await http(`${MYOB_API_BASE()}/`, {
     headers: { Authorization: `Bearer ${accessToken}`, "x-myobapi-key": clientId, "x-myobapi-version": "v2", Accept: "application/json" },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new AccountingError(`MYOB refused the request (${res.status}).`);
   const files = (await res.json()) as { Id: string; Name: string }[];

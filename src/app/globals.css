@@ -156,3 +156,9 @@ td.actions { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; }
 td.actions form { display: inline; }
 button.link { background: none; border: 0; padding: 0; font: inherit; color: #7a6330; text-decoration: underline; cursor: pointer; }
 @media (max-width: 600px) { table.stack td.actions::before { content: ""; } }
+/* Worker clock page: phone first, big targets. */
+main.clock { max-width: 480px; }
+main.clock .status { font-size: 1.1rem; margin-top: 0; }
+main.clock .status.on { border-left: 4px solid var(--gold); padding-left: 0.6rem; }
+button.primary.big { width: 100%; padding: 1rem; font-size: 1.2rem; }
+tr.open td { background: #fbf6ea; }

@@ -97,3 +97,30 @@ test("login needs both the password and a correct code", async ({ page }) => {
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator("p[role=alert]")).toContainText("That code is not right");
 });
+
+test("five wrong two-factor codes lock the login, even for the right code", async ({ page }) => {
+  await enterPassword(page, DIRECTOR.email, DIRECTOR.password);
+  for (let i = 0; i < 4; i++) {
+    await page.getByLabel("6-digit code").fill("000000");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page.getByText("That code is not right")).toBeVisible();
+    await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { email: DIRECTOR.email } })).failedCodes).toBe(i + 1);
+    await expect(page.getByLabel("6-digit code")).toHaveValue(""); // the form clears after each try
+  }
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Log in is locked for 15 minutes")).toBeVisible();
+  await expect(page.getByLabel("6-digit code")).toHaveValue("");
+
+  await page.getByLabel("6-digit code").fill(await generate({ secret: directorSecret }));
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Too many wrong codes. Try again in")).toBeVisible();
+  await expect(page).toHaveURL(/\/login\/two-factor$/);
+  await expect(page.getByLabel("6-digit code")).toHaveValue("");
+
+  // Once the lock has passed, the right code works and clears the count.
+  await db.user.update({ where: { email: DIRECTOR.email }, data: { lockedUntil: new Date(Date.now() - 1000) } });
+  await enterCode(page, directorSecret);
+  const user = await db.user.findUniqueOrThrow({ where: { email: DIRECTOR.email } });
+  expect(user).toMatchObject({ failedCodes: 0, lockedUntil: null });
+});

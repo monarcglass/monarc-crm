@@ -27,6 +27,8 @@ export type PaymentStatus = {
   balanceCents: number;
   dueDate: Date | null;
   paidOn: Date | null;
+  /** The invoice number, so one that could not be read when it was created is filled in later. */
+  externalNumber: string;
 };
 
 export interface AccountingAdapter {

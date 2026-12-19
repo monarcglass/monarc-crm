@@ -91,5 +91,5 @@ export async function myobCompanyFiles() {
   return keys && token ? listCompanyFiles(keys.clientId, token) : [];
 }
 
-export const myobRedirectUri = (origin: string) => `${process.env.APP_URL || origin}/settings/accounting/callback`;
+export const myobRedirectUri = (origin: string) => `${(process.env.APP_URL || origin).replace(/\/$/, "")}/settings/accounting/callback`;
 export const myobScope = () => process.env.MYOB_SCOPE || "CompanyFile";

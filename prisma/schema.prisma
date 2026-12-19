@@ -29,10 +29,14 @@ model User {
   // Base32 TOTP secret. Set on first login; two-factor is required for everyone.
   totpSecret   String?
   totpEnabled  Boolean     @default(false)
+  // Wrong two-factor codes in a row, and the lock they lead to (see auth/actions.ts).
+  failedCodes  Int         @default(0)
+  lockedUntil  DateTime?
   uploads      Document[]
   quotes       Quote[]
   managedJobs  Job[]       @relation("JobProjectManager")
   variations   Variation[]
+  timeEdits    TimeEntry[]
   active       Boolean     @default(true)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -119,6 +123,7 @@ model Job {
   contacts           JobContact[]
   variations         Variation[]
   invoices           Invoice[]
+  timeEntries        TimeEntry[]
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 }
@@ -314,4 +319,53 @@ model Invoice {
 
   @@index([jobId])
   @@index([status])
+}
+
+// Someone who clocks on and off on site from their own phone link, without a CRM login.
+// Not a User: workers have no password or two-factor, only a private link and a PIN.
+model Worker {
+  id            String      @id @default(cuid())
+  name          String
+  phone         String?
+  // SHA-256 of the secret in their personal link. A new link replaces it, so the old link stops working.
+  linkTokenHash String      @unique
+  pinHash       String
+  failedPins    Int         @default(0)
+  lockedUntil   DateTime? // set after too many wrong PINs
+  // AUD per hour, in cents. Only the director sees or changes it (pay.manage).
+  payRateCents  Int?
+  // On-costs on top of the rate (super, paid leave, workers' comp, payroll tax...), in
+  // hundredths of a percent: 3500 = 35%. Director only, like the rate.
+  onCostBasisPoints Int?
+  active        Boolean     @default(true)
+  timeEntries   TimeEntry[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+// One stretch of work on a job, from clock-on to clock-off. Open while clockOffAt is empty.
+model TimeEntry {
+  id           String    @id @default(cuid())
+  workerId     String
+  worker       Worker    @relation(fields: [workerId], references: [id])
+  jobId        String
+  job          Job       @relation(fields: [jobId], references: [id])
+  clockOnAt    DateTime
+  clockOffAt   DateTime?
+  breakMinutes Int       @default(0)
+  // The worker's pay rate (cents per hour) when the entry closed, so later rate changes
+  // do not change past costs. Empty if no rate was set yet.
+  payRateCents Int?
+  // The worker's on-cost when the entry closed (hundredths of a percent). Empty if none was set yet.
+  onCostBasisPoints Int?
+  // Who last corrected this entry in the office, and when.
+  editedById   String?
+  editedBy     User?     @relation(fields: [editedById], references: [id])
+  editedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([workerId, clockOnAt])
+  @@index([clockOnAt])
+  @@index([jobId])
 }

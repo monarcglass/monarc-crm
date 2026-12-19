@@ -10,7 +10,8 @@ import { FollowUpButton } from "./FollowUpButton";
 export default async function Home() {
   const user = await requireUser();
   const showQuotes = canLogQuotes(user);
-  const [due, days] = showQuotes ? await Promise.all([followUpsDue(user), followUpDays()]) : [[], 0];
+  const days = showQuotes ? await followUpDays() : 0;
+  const due = showQuotes ? await followUpsDue(user, undefined, days) : [];
   return (
     <>
       <AppHeader user={user} />
