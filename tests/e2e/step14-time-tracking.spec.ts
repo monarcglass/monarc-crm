@@ -2,6 +2,7 @@
 // to a job and off again without logging in to the CRM. A wrong PIN records nothing. The
 // director sees the hours on the week's timesheet and can correct them; accounts can see
 // them but not correct them. Pay rates and labour cost are for the director only.
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { createTestJob, createTestUser, resetDatabase } from "../helpers/db";
@@ -152,4 +153,56 @@ test("a correction form left open cannot wipe a clock-off the worker makes meanw
   const kept = await db.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
   expect(kept.clockOffAt).toEqual(clockOffAt);
   expect(kept.breakMinutes).toBe(30);
+});
+
+test("the clock page installs on a phone as the MONARC Time app, opening at the worker's own link", async ({ page }) => {
+  const token = "B".repeat(32);
+  const linkTokenHash = createHash("sha256").update(token).digest("hex");
+  const worker = await db.worker.create({ data: { name: "Wes Worker", linkTokenHash, pinHash: "y" } });
+
+  await page.goto(`/clock/${token}`);
+  await expect(page).toHaveTitle("MONARC Time");
+  await expect(page.getByTestId("install-hint")).toContainText("Put this on your phone");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(href).toBe(`/clock/${token}/manifest.webmanifest`);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /clock-icon-apple\.png/);
+
+  const res = await page.request.get(href!);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("application/manifest+json");
+  const manifest = await res.json();
+  expect(manifest).toMatchObject({ name: "MONARC Time", display: "standalone", start_url: `/clock/${token}`, scope: `/clock/${token}` });
+  expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  for (const icon of manifest.icons) {
+    const img = await page.request.get(icon.src);
+    expect(img.status()).toBe(200);
+    expect(img.headers()["content-type"]).toBe("image/png");
+  }
+
+  // No manifest for a link that does not work: unknown, or a worker who has left.
+  expect((await page.request.get(`/clock/${"A".repeat(32)}/manifest.webmanifest`)).status()).toBe(404);
+  await db.worker.update({ where: { id: worker.id }, data: { active: false } });
+  expect((await page.request.get(href!)).status()).toBe(404);
+});
+
+test("the clock page catches up when the worker comes back to it, and offers Try again if a clock fails", async ({ page }) => {
+  const token = "C".repeat(32);
+  const linkTokenHash = createHash("sha256").update(token).digest("hex");
+  const worker = await db.worker.create({ data: { name: "Wes Worker", linkTokenHash, pinHash: "y" } });
+  await page.goto(`/clock/${token}`);
+  await expect(page.getByTestId("clock-status")).toHaveText("Not clocked on");
+
+  // The office clocks him on while the app sits in the background; coming back shows it.
+  await db.timeEntry.create({ data: { workerId: worker.id, jobId, clockOnAt: new Date(Date.now() - 3_600_000) } });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByTestId("clock-status")).toContainText("Clocked on to job J-2027-0001");
+
+  // No signal: the clock does not go through, and the page says so with a way back.
+  await page.getByLabel("PIN").fill("1234");
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: /Clock off/ }).click();
+  await expect(page.getByRole("heading", { name: "That did not go through" })).toBeVisible();
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("clock-status")).toContainText("Clocked on to job J-2027-0001");
 });

@@ -162,3 +162,5 @@ main.clock .status { font-size: 1.1rem; margin-top: 0; }
 main.clock .status.on { border-left: 4px solid var(--gold); padding-left: 0.6rem; }
 button.primary.big { width: 100%; padding: 1rem; font-size: 1.2rem; }
 tr.open td { background: #fbf6ea; }
+/* Once installed on the phone, the clock page no longer offers to install itself. */
+@media (display-mode: standalone) { .install-hint { display: none; } }

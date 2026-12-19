@@ -1,10 +1,22 @@
-import type { Metadata } from "next";
-import { workerByToken } from "@/modules/time/workers";
+import type { Metadata, Viewport } from "next";
+import { clockPath, workerByToken } from "@/modules/time/workers";
 import { openJobsForClock } from "@/modules/time/clock";
 import { formatDay, formatTime } from "@/modules/time/sydney";
 import { ClockForm } from "./ClockForm";
+import { InstallHint } from "./InstallHint";
 
-export const metadata: Metadata = { title: "Clock on | MONARC", robots: { index: false, follow: false } };
+// The manifest and icons let the worker install this page on their phone as "MONARC Time".
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  return {
+    title: "MONARC Time",
+    robots: { index: false, follow: false },
+    manifest: `${clockPath(token)}/manifest.webmanifest`,
+    icons: { icon: "/clock-icon-192.png", apple: "/clock-icon-apple.png" },
+    appleWebApp: { capable: true, title: "MONARC Time", statusBarStyle: "black" },
+  };
+}
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#191919" };
 export const dynamic = "force-dynamic";
 
 // Public page: no CRM login. The worker's private link plus their PIN identify them.
@@ -51,7 +63,7 @@ async function ClockScreen({ token, worker }: {
           jobs={jobs.map((j) => ({ id: j.id, label: [j.number, j.builder, j.address].filter(Boolean).join(" · ") }))}
         />
       </div>
-      <p className="muted small">Save this page to your home screen so it is one tap away.</p>
+      <InstallHint />
     </>
   );
 }
