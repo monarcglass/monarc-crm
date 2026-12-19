@@ -4,6 +4,7 @@ import { openJobsForClock } from "@/modules/time/clock";
 import { formatDay, formatTime } from "@/modules/time/sydney";
 import { ClockForm } from "./ClockForm";
 import { InstallHint } from "./InstallHint";
+import { Logo } from "@/components/Logo";
 
 // The manifest and icons let the worker install this page on their phone as "MONARC Time".
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -25,7 +26,7 @@ export default async function ClockPage({ params }: { params: Promise<{ token: s
   const worker = await workerByToken(token);
   return (
     <>
-      <header className="bar"><span className="wordmark">MONARC</span></header>
+      <header className="bar"><Logo /></header>
       <main className="clock">
         {!worker ? (
           <div className="card">

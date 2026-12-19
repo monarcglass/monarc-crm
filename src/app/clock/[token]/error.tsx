@@ -1,11 +1,13 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
+
 // Shown if the clock page cannot reach the office (no signal on site, or the CRM was just
 // updated). An installed app has no reload button, so the page offers its own.
 export default function ClockError() {
   return (
     <>
-      <header className="bar"><span className="wordmark">MONARC</span></header>
+      <header className="bar"><Logo /></header>
       <main className="clock">
         <div className="card">
           <h1>That did not go through</h1>
