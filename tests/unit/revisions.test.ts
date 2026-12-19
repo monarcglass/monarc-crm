@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 import { importQuote, type QuoteImport } from "@/modules/quotes/import";
-import { companyQuoteTotals, quotesForCompany, revisionStart } from "@/modules/quotes/service";
+import { companyQuotesByStatus, quotesForCompany, revisionStart } from "@/modules/quotes/service";
 import { compareRevisions, markLatest, nextRevision } from "@/modules/quotes/revisions";
 import { fileStorage } from "@/modules/files/storage";
 import { createTestUser, resetDatabase } from "../helpers/db";
@@ -62,7 +62,7 @@ describe("quote revisions", () => {
     // Listed by quote, newest revision first.
     expect(rows.map((q) => `${q.number} ${q.revision}`)).toEqual(["Q-2027-0001 B", "Q-2027-0001 A", "Q-2027-0002 A"]);
 
-    expect((await companyQuoteTotals(sam, apexId)).quoted).toEqual({ count: 2, cents: 4_620_000 + 1_000_000 });
+    expect((await companyQuotesByStatus(sam, apexId)).totals.quoted).toEqual({ count: 2, cents: 4_620_000 + 1_000_000 });
   });
 
   it("a revision must stay with the same builder and come after the latest", async () => {

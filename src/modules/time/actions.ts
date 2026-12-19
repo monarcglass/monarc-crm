@@ -50,6 +50,7 @@ export async function setPinAction(workerId: string, _: WorkerState, form: FormD
   const actor = await requirePermission("time.manage");
   try {
     await setWorkerPin(actor, workerId, String(form.get("pin") ?? ""));
+    revalidatePath(`/settings/workers/${workerId}`); // a new PIN lifts a lock: show that
     return { saved: true };
   } catch (e) {
     return failed(e);
@@ -93,6 +94,7 @@ export async function correctEntryAction(entryId: string, _: CorrectState, form:
       clockOnAt,
       clockOffAt,
       breakMinutes: parseBreakMinutes(String(form.get("breakMinutes") ?? "")),
+      wasOpen: form.get("wasOpen") === "1",
     });
     week = mondayOf(sydneyDate(clockOnAt));
   } catch (e) {

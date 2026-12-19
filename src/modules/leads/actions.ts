@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { parseAudToCents } from "@/lib/money";
+import { parseDateOnly } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { addLead, LeadsError, moveLead } from "./service";
 
@@ -12,15 +13,15 @@ export async function addLeadAction(_: FormState, form: FormData): Promise<FormS
   const actor = await requirePermission("leads.manage", "leads.all");
   const value = parseAudToCents(String(form.get("estimatedValue") ?? ""));
   if (Number.isNaN(value)) return { error: "Enter the estimated value as an amount in dollars." };
-  const date = String(form.get("nextActionDate") ?? "");
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Enter a valid next action date." };
+  const nextActionDate = parseDateOnly(String(form.get("nextActionDate") ?? ""));
+  if (nextActionDate === "bad") return { error: "Enter a valid next action date." };
   try {
     await addLead(actor, {
       contactId: String(form.get("contactId") ?? ""),
       sourceId: String(form.get("sourceId") ?? ""),
       ownerId: String(form.get("ownerId") ?? "") || null,
       estimatedValueCents: value,
-      nextActionDate: date ? new Date(`${date}T00:00:00Z`) : null,
+      nextActionDate,
       notes: String(form.get("notes") ?? ""),
     });
   } catch (e) {

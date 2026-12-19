@@ -11,6 +11,8 @@ export type FakeMyob = {
   close(): Promise<void>;
   validToken: string;
   refreshed: number;
+  /** When true, reading an invoice back fails, as a MYOB outage straight after creating it would. */
+  failInvoiceReads: boolean;
 };
 
 export async function startFakeMyob(port = 0, cf = "cf-1"): Promise<FakeMyob> {
@@ -22,6 +24,7 @@ export async function startFakeMyob(port = 0, cf = "cf-1"): Promise<FakeMyob> {
     requests: [],
     validToken: "access-1",
     refreshed: 0,
+    failInvoiceReads: false,
     pay(uid, on) {
       const inv = fake.invoices.get(uid)!;
       inv.Status = "Closed";
@@ -84,6 +87,7 @@ export async function startFakeMyob(port = 0, cf = "cf-1"): Promise<FakeMyob> {
       return send(201, undefined, { Location: `${fake.url}${base}/Sale/Invoice/Service/${UID}` });
     }
     const m = /^\/Sale\/Invoice\/Service\/(.+)$/.exec(path);
+    if (m && fake.failInvoiceReads) return send(503, {});
     if (m && fake.invoices.has(m[1])) {
       const inv = fake.invoices.get(m[1])!;
       return send(200, { UID: m[1], Number: inv.Number, Status: inv.Status, BalanceDueAmount: inv.BalanceDueAmount,

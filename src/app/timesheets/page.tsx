@@ -10,7 +10,8 @@ import { AppHeader } from "@/components/AppHeader";
 export default async function TimesheetsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const user = await requirePermission("time.view");
   const asked = (await searchParams).week ?? "";
-  const monday = mondayOf(fromSydney(asked) ? asked : sydneyDate(new Date()));
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(asked) && fromSydney(asked);
+  const monday = mondayOf(valid ? asked : sydneyDate(new Date()));
   const { entries, totals, showPay } = await weekTimesheet(user, monday);
   const manage = canManageTime(user);
   const sunday = addDays(monday, 6);

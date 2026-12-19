@@ -173,6 +173,85 @@ describe("timesheets", () => {
   });
 });
 
+describe("corrections and the clock cannot overwrite each other", () => {
+  const closed = { jobId: "", clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-01T15:00"), breakMinutes: 0 };
+
+  it("closing a forgotten clock-off costs it at the worker's current rate and on-cost", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: 3500 });
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    expect(entry.payRateCents).toBeNull();
+    const fixed = await correctEntry(director, entry.id, { ...closed, jobId: job.id }, NEXT_DAY);
+    expect(fixed).toMatchObject({ payRateCents: 4550, onCostBasisPoints: 3500 });
+    expect(entryCostCents(fixed)).toBe(49_140); // 8 h × $45.50 × 1.35
+
+    // Reopening it (they are still on site) clears the cost again.
+    const reopened = await correctEntry(director, entry.id, { ...closed, jobId: job.id, clockOffAt: null }, NEXT_DAY);
+    expect(reopened).toMatchObject({ clockOffAt: null, payRateCents: null, onCostBasisPoints: null });
+  });
+
+  it("a corrected entry keeps the rate it closed with", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: 0 });
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const entry = await clockOff(token, "4821", 0, at("2027-03-01T15:00"));
+    await setWorkerPay(director, workerId, { payRateCents: 5000, onCostBasisPoints: 2000 });
+    const fixed = await correctEntry(director, entry.id, { ...closed, jobId: job.id, breakMinutes: 30 }, NEXT_DAY);
+    expect(fixed).toMatchObject({ payRateCents: 4000, onCostBasisPoints: 0, breakMinutes: 30 });
+  });
+
+  it("a stale form cannot wipe a clock-off the worker made while it was open", async () => {
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    // The office opened the form while the entry was open; the worker then clocked off.
+    await clockOff(token, "4821", 30, at("2027-03-01T15:30"));
+    await expect(correctEntry(director, entry.id, {
+      jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: null, breakMinutes: 0, wasOpen: true,
+    }, NEXT_DAY)).rejects.toThrow("since clocked off");
+    const kept = await db.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
+    expect(kept.clockOffAt).toEqual(at("2027-03-01T15:30"));
+    expect(kept.breakMinutes).toBe(30);
+  });
+
+  it("an entry cannot be reopened while the worker is clocked on elsewhere", async () => {
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const first = await clockOff(token, "4821", 0, at("2027-03-01T15:00"));
+    await clockOn(token, "4821", job.id, at("2027-03-01T16:00"));
+    await expect(correctEntry(director, first.id, { ...closed, jobId: job.id, clockOffAt: null }, NEXT_DAY))
+      .rejects.toThrow("already clocked on elsewhere");
+    expect(await db.timeEntry.count({ where: { clockOffAt: null } })).toBe(1);
+  });
+
+  it("a break as long as the corrected time is refused", async () => {
+    const entry = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    await expect(correctEntry(director, entry.id, {
+      jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-01T08:00"), breakMinutes: 60,
+    }, NEXT_DAY)).rejects.toThrow("break is longer");
+  });
+
+  it("a correction waits for a clock-on already in progress, then sees it", async () => {
+    await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const first = await clockOff(token, "4821", 0, at("2027-03-01T15:00"));
+    let correction!: Promise<unknown>;
+    // Stand in for a clock-on that holds the worker's lock while it opens a new entry.
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Worker" WHERE id = ${workerId} FOR UPDATE`;
+      correction = correctEntry(director, first.id, { ...closed, jobId: job.id, clockOffAt: null }, NEXT_DAY)
+        .then(() => "saved", (e) => e);
+      await new Promise((r) => setTimeout(r, 300)); // without the lock the correction would finish here
+      await tx.timeEntry.create({ data: { workerId, jobId: job.id, clockOnAt: at("2027-03-01T16:00") } });
+    });
+    const outcome = await correction;
+    expect(outcome).toBeInstanceOf(TimeError);
+    expect((outcome as Error).message).toContain("already clocked on elsewhere");
+    expect(await db.timeEntry.count({ where: { clockOffAt: null } })).toBe(1);
+  });
+
+  it("clocking returns the job number for the worker's confirmation", async () => {
+    const on = await clockOn(token, "4821", job.id, at("2027-03-01T07:00"));
+    const off = await clockOff(token, "4821", 0, at("2027-03-01T15:00"));
+    expect(on.job.number).toBe("J-2027-0001");
+    expect(off.job.number).toBe("J-2027-0001");
+  });
+});
+
 describe("pay rates: the director only", () => {
   const day = async (date: string, breakMinutes = 30) => {
     await clockOn(token, "4821", job.id, at(`${date}T07:00`));
@@ -294,6 +373,9 @@ describe("Sydney time", () => {
     expect(sydneyDate(new Date("2027-06-14T21:00:00Z"))).toBe("2027-06-15");
     expect(fromSydney("15/06/2027")).toBeNull();
     expect(fromSydney("2027-02-30")).toBeNull();
+    expect(fromSydney("2027-13-05")).toBeNull();
+    expect(fromSydney("2027-06-15T10:99")).toBeNull();
+    expect(fromSydney("2027-06-15T24:00")).toBeNull();
   });
 
   it("weeks start on Monday", () => {

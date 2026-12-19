@@ -11,6 +11,8 @@ export function CorrectForm({ entryId, jobs, current }: {
   const [state, action, pending] = useActionState(correctEntryAction.bind(null, entryId), {});
   return (
     <form action={action}>
+      {/* Lets the server refuse a stale form if the worker clocks off while this is open. */}
+      {!current.clockOffAt && <input type="hidden" name="wasOpen" value="1" />}
       <div className="grid">
         <div>
           <label htmlFor="jobId">Job</label>

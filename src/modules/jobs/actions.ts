@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/modules/auth/session";
 import { parseAudToCents } from "@/lib/money";
+import { parseDateOnly } from "@/lib/format";
 import { acceptQuoteAndCreateJob, ConvertError, declineQuote } from "./convert";
 import { NumberFormatError, setJobNumberFormat } from "./numbering";
 
@@ -13,13 +14,13 @@ export async function acceptQuoteAction(quoteId: string, _: FormState, form: For
   const actor = await requirePermission("quotes.manage", "quotes.all");
   const depositCents = parseAudToCents(String(form.get("deposit") ?? ""));
   if (depositCents === null || Number.isNaN(depositCents)) return { error: "Enter the deposit received, in dollars." };
-  const date = String(form.get("depositReceivedOn") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Enter the date the deposit was received." };
+  const depositReceivedOn = parseDateOnly(String(form.get("depositReceivedOn") ?? ""));
+  if (!depositReceivedOn || depositReceivedOn === "bad") return { error: "Enter the date the deposit was received." };
   let jobId: string;
   try {
     ({ id: jobId } = await acceptQuoteAndCreateJob(actor, quoteId, {
       depositCents,
-      depositReceivedOn: new Date(`${date}T00:00:00Z`),
+      depositReceivedOn,
       projectManagerId: String(form.get("projectManagerId") ?? ""),
     }));
   } catch (e) {

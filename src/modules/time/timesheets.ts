@@ -1,4 +1,4 @@
-import type { TimeEntry, User } from "@prisma/client";
+import type { Prisma, TimeEntry, User } from "@prisma/client";
 import { db } from "@/lib/db";
 import { canManagePay, canManageTime, canViewTime, TimeError } from "./workers";
 import { MAX_BREAK_MINUTES } from "./clock";
@@ -62,10 +62,18 @@ export async function weekTimesheet(actor: Actor, monday: string) {
   return { entries, totals: [...byWorker.values()], showPay };
 }
 
-/** Labour cost on a job for the director: cost of priced time, and minutes with no rate. */
-export async function labourCostOnJob(actor: Actor, jobId: string) {
-  if (!canManagePay(actor)) return null;
-  const entries = await db.timeEntry.findMany({ where: { jobId, clockOffAt: { not: null } } });
+/** A job's closed entries, with only the fields hours and cost are worked out from. */
+function closedEntriesOnJob(jobId: string) {
+  return db.timeEntry.findMany({
+    where: { jobId, clockOffAt: { not: null } },
+    select: { clockOnAt: true, clockOffAt: true, breakMinutes: true, payRateCents: true, onCostBasisPoints: true },
+  });
+}
+type ClosedEntry = Awaited<ReturnType<typeof closedEntriesOnJob>>[number];
+
+const totalMinutes = (entries: ClosedEntry[]) => entries.reduce((sum, e) => sum + workedMinutes(e), 0);
+
+function labourCost(entries: ClosedEntry[]) {
   let costCents = 0, unpricedMinutes = 0;
   for (const e of entries) {
     const cost = entryCostCents(e);
@@ -75,10 +83,28 @@ export async function labourCostOnJob(actor: Actor, jobId: string) {
   return { costCents, unpricedMinutes };
 }
 
+/**
+ * What the job page shows, from one read: minutes logged (for people who can see
+ * timesheets) and labour cost (for the director); null for whatever the actor may not see.
+ */
+export async function timeOnJob(actor: Actor, jobId: string) {
+  const showPay = canManagePay(actor);
+  if (!canViewTime(actor) && !showPay) return { minutes: null, labour: null };
+  const entries = await closedEntriesOnJob(jobId);
+  return {
+    minutes: canViewTime(actor) ? totalMinutes(entries) : null,
+    labour: showPay ? labourCost(entries) : null,
+  };
+}
+
+/** Labour cost on a job for the director: cost of priced time, and minutes with no rate. */
+export async function labourCostOnJob(actor: Actor, jobId: string) {
+  return canManagePay(actor) ? labourCost(await closedEntriesOnJob(jobId)) : null;
+}
+
 /** Total minutes logged against a job, for people who can see timesheets. */
 export async function minutesOnJob(jobId: string): Promise<number> {
-  const entries = await db.timeEntry.findMany({ where: { jobId, clockOffAt: { not: null } } });
-  return entries.reduce((sum, e) => sum + workedMinutes(e), 0);
+  return totalMinutes(await closedEntriesOnJob(jobId));
 }
 
 export function getEntryFor(actor: Actor, id: string) {
@@ -86,15 +112,40 @@ export function getEntryFor(actor: Actor, id: string) {
   return db.timeEntry.findUnique({ where: { id }, include: { worker: true, job: true } });
 }
 
-export type Correction = { jobId: string; clockOnAt: Date; clockOffAt: Date | null; breakMinutes: number };
+export type Correction = {
+  jobId: string;
+  clockOnAt: Date;
+  clockOffAt: Date | null;
+  breakMinutes: number;
+  /** The entry was still open when the correction form was loaded. */
+  wasOpen?: boolean;
+};
 
-/** The office fixes an entry (a forgotten clock-off, the wrong job). Records who changed it. */
+/**
+ * The office fixes an entry (a forgotten clock-off, the wrong job). Records who changed it.
+ * Takes the same worker lock as clocking on and off, so a correction and a tap on site
+ * cannot overwrite each other.
+ */
 export async function correctEntry(actor: Actor, entryId: string, input: Correction, now = new Date()): Promise<TimeEntry> {
   if (!canManageTime(actor)) throw new TimeError("You cannot correct time.");
-  const entry = await db.timeEntry.findUnique({ where: { id: entryId } });
-  if (!entry) throw new TimeError("That time entry no longer exists.");
+  const found = await db.timeEntry.findUnique({ where: { id: entryId }, select: { workerId: true } });
+  if (!found) throw new TimeError("That time entry no longer exists.");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Worker" WHERE id = ${found.workerId} FOR UPDATE`;
+    const entry = await tx.timeEntry.findUnique({ where: { id: entryId } });
+    if (!entry) throw new TimeError("That time entry no longer exists.");
+    if (input.wasOpen && entry.clockOffAt) {
+      throw new TimeError("They have since clocked off. Reload and check the times.");
+    }
+    return applyCorrection(tx, actor, entry, input, now);
+  });
+}
+
+async function applyCorrection(
+  tx: Prisma.TransactionClient, actor: Actor, entry: TimeEntry, input: Correction, now: Date,
+): Promise<TimeEntry> {
   const { jobId, clockOnAt, clockOffAt, breakMinutes } = input;
-  if (!(await db.job.findUnique({ where: { id: jobId } }))) throw new TimeError("Choose a job.");
+  if (!(await tx.job.findUnique({ where: { id: jobId } }))) throw new TimeError("Choose a job.");
   if (clockOnAt > now || (clockOffAt && clockOffAt > now)) throw new TimeError("Times cannot be in the future.");
   if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > MAX_BREAK_MINUTES) {
     throw new TimeError(`The break must be 0 to ${MAX_BREAK_MINUTES} minutes.`);
@@ -105,7 +156,7 @@ export async function correctEntry(actor: Actor, entryId: string, input: Correct
       throw new TimeError("The break is longer than the time clocked on.");
     }
   } else {
-    const other = await db.timeEntry.findFirst({
+    const other = await tx.timeEntry.findFirst({
       where: { workerId: entry.workerId, clockOffAt: null, id: { not: entry.id } },
     });
     if (other) throw new TimeError("This worker is already clocked on elsewhere. Enter a clock-off time.");
@@ -115,11 +166,11 @@ export async function correctEntry(actor: Actor, entryId: string, input: Correct
   let payRateCents = clockOffAt ? entry.payRateCents : null;
   let onCostBasisPoints = clockOffAt ? entry.onCostBasisPoints : null;
   if (clockOffAt && (payRateCents === null || onCostBasisPoints === null)) {
-    const worker = await db.worker.findUniqueOrThrow({ where: { id: entry.workerId } });
+    const worker = await tx.worker.findUniqueOrThrow({ where: { id: entry.workerId } });
     payRateCents ??= worker.payRateCents;
     onCostBasisPoints ??= worker.onCostBasisPoints;
   }
-  return db.timeEntry.update({
+  return tx.timeEntry.update({
     where: { id: entry.id },
     data: { jobId, clockOnAt, clockOffAt, breakMinutes, payRateCents, onCostBasisPoints, editedById: actor.id, editedAt: now },
   });

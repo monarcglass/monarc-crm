@@ -71,38 +71,42 @@ export async function acceptQuoteAndCreateJob(
   return job;
 
   async function createWithRetry(): Promise<Job> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await db.$transaction(async (tx) => {
-        const accepted = await option(tx, LISTS.quoteStatus, "ACCEPTED");
-        const firstStage = await option(tx, LISTS.jobStage, "DEPOSIT_RECEIVED");
-        await tx.quote.update({ where: { id: quote.id }, data: { statusId: accepted.id } });
-        if (quote.leadId) {
-          const won = await option(tx, LISTS.leadStage, "WON");
-          await tx.lead.update({ where: { id: quote.leadId }, data: { stageId: won.id, lostReasonId: null } });
-        }
-        const used = await tx.job.findMany({ select: { number: true } });
-        return tx.job.create({
-          data: {
-            number: nextNumber(format, year, used.map((j) => j.number)),
-            companyId: quote.companyId,
-            quoteId: quote.id,
-            contractValueCents: quote.valueCents,
-            projectManagerId: pmId,
-            stageId: firstStage.id,
-            depositCents: input.depositCents,
-            depositReceivedOn: input.depositReceivedOn,
-            invoices: {
-              create: { kind: "DEPOSIT", amountCents: input.depositCents, issuedOn: input.depositReceivedOn },
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await db.$transaction(async (tx) => {
+          const accepted = await option(tx, LISTS.quoteStatus, "ACCEPTED");
+          const firstStage = await option(tx, LISTS.jobStage, "DEPOSIT_RECEIVED");
+          await tx.quote.update({ where: { id: quote.id }, data: { statusId: accepted.id } });
+          if (quote.leadId) {
+            const won = await option(tx, LISTS.leadStage, "WON");
+            await tx.lead.update({ where: { id: quote.leadId }, data: { stageId: won.id, lostReasonId: null } });
+          }
+          const used = await tx.job.findMany({ select: { number: true } });
+          return tx.job.create({
+            data: {
+              number: nextNumber(format, year, used.map((j) => j.number)),
+              companyId: quote.companyId,
+              quoteId: quote.id,
+              contractValueCents: quote.valueCents,
+              projectManagerId: pmId,
+              stageId: firstStage.id,
+              depositCents: input.depositCents,
+              depositReceivedOn: input.depositReceivedOn,
+              invoices: {
+                create: { kind: "DEPOSIT", amountCents: input.depositCents, issuedOn: input.depositReceivedOn },
+              },
             },
-          },
+          });
         });
-      });
-    } catch (e) {
-      const clash = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-      if (!clash || attempt >= 3) throw e;
+      } catch (e) {
+        const clash = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (!clash) throw e;
+        // The clash may be on the quote, not the number: someone else just made this job.
+        const made = await db.job.findUnique({ where: { quoteId: quote.id } });
+        if (made) throw new ConvertError(`Quote ${quote.number} is already job ${made.number}.`);
+        if (attempt >= 3) throw e;
+      }
     }
-  }
   }
 }
 

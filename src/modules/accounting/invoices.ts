@@ -76,6 +76,7 @@ export async function checkPayment(invoiceId: string): Promise<Invoice> {
         balanceCents: s.balanceCents,
         dueDate: s.dueDate,
         paidOn: s.paid ? s.paidOn : null,
+        externalNumber: invoice.externalNumber || s.externalNumber,
         checkedAt: new Date(),
         lastError: null,
       },

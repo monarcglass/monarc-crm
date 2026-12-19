@@ -29,21 +29,32 @@ export async function setFollowUpDays(actor: Pick<User, "role">, days: number): 
  * follow-up period: the latest revision is Sent or Follow-up, and it was sent
  * (or last followed up) that many days ago or more. Oldest first.
  */
-export async function followUpsDue(owner: Pick<User, "id">, today: Date = dateOnly(todayInSydney())) {
-  const days = await followUpDays();
-  const quotes = markLatest(
+export async function followUpsDue(owner: Pick<User, "id">, today: Date = dateOnly(todayInSydney()), days?: number) {
+  const period = days ?? (await followUpDays());
+  // First only what the rule needs, across every revision (the latest is worked out from
+  // them all); the builder and contact are then loaded for the few that are due.
+  const slim = markLatest(
     await db.quote.findMany({
       where: { ownerId: owner.id },
-      include: { status: true, company: true, lead: { include: { contact: true } } },
+      select: { id: true, number: true, revision: true, sentDate: true, followedUpAt: true, status: { select: { key: true } } },
     }),
   );
+  const due = new Map(
+    slim
+      .filter((q) => q.isLatest && WAITING.includes(q.status.key))
+      .map((q) => {
+        const since = q.followedUpAt && q.followedUpAt > q.sentDate ? q.followedUpAt : q.sentDate;
+        return [q.id, { waitingDays: daysBetween(since, today), sinceFollowUp: since === q.followedUpAt }] as const;
+      })
+      .filter(([, d]) => d.waitingDays >= period),
+  );
+  if (due.size === 0) return [];
+  const quotes = await db.quote.findMany({
+    where: { id: { in: [...due.keys()] } },
+    include: { status: true, company: true, lead: { include: { contact: true } } },
+  });
   return quotes
-    .filter((q) => q.isLatest && WAITING.includes(q.status.key))
-    .map((q) => {
-      const since = q.followedUpAt && q.followedUpAt > q.sentDate ? q.followedUpAt : q.sentDate;
-      return { ...q, waitingDays: daysBetween(since, today), sinceFollowUp: since === q.followedUpAt };
-    })
-    .filter((q) => q.waitingDays >= days)
+    .map((q) => ({ ...q, ...due.get(q.id)! }))
     .sort((a, b) => b.waitingDays - a.waitingDays);
 }
 

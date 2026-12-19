@@ -10,8 +10,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { VariationForm } from "./VariationForm";
 import { InvoiceCard } from "./InvoiceCard";
 import { canManageInvoices, invoicesForJob } from "@/modules/accounting/invoices";
-import { canViewTime } from "@/modules/time/workers";
-import { labourCostOnJob, minutesOnJob } from "@/modules/time/timesheets";
+import { timeOnJob } from "@/modules/time/timesheets";
 import { formatHours } from "@/modules/time/sydney";
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,13 +18,15 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!canSeeJobs(user)) redirect("/no-access");
   const job = await getJobFor(user, (await params).id);
   if (!job) notFound();
-  const variations = (await variationsForJob(user, job.id)) ?? [];
-  const value = jobValue(job.contractValueCents, variations);
   const manage = canManageVariations(user, job);
-  const statuses = manage ? await listOptions(LISTS.variationStatus) : [];
-  const invoices = await invoicesForJob(job.id);
-  const minutes = canViewTime(user) ? await minutesOnJob(job.id) : null;
-  const labour = await labourCostOnJob(user, job.id); // director only
+  const [visibleVariations, statuses, invoices, { minutes, labour }] = await Promise.all([
+    variationsForJob(user, job.id),
+    manage ? listOptions(LISTS.variationStatus) : [],
+    invoicesForJob(job.id),
+    timeOnJob(user, job.id), // hours for timesheet viewers, labour cost for the director only
+  ]);
+  const variations = visibleVariations ?? [];
+  const value = jobValue(job.contractValueCents, variations);
   const { quote } = job;
   const pdf = quote.documents[0];
   return (

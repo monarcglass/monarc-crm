@@ -29,6 +29,9 @@ model User {
   // Base32 TOTP secret. Set on first login; two-factor is required for everyone.
   totpSecret   String?
   totpEnabled  Boolean     @default(false)
+  // Wrong two-factor codes in a row, and the lock they lead to (see auth/actions.ts).
+  failedCodes  Int         @default(0)
+  lockedUntil  DateTime?
   uploads      Document[]
   quotes       Quote[]
   managedJobs  Job[]       @relation("JobProjectManager")

@@ -71,9 +71,15 @@ describe("contacts", () => {
     await linkContactToJob(job2.id, ann.id);
     await linkContactToJob(job2.id, ann.id); // linking twice does not duplicate
 
-    const history = await contactHistory(ann.id);
+    const history = await contactHistory({ ...sales, id: "sales-1" }, ann.id);
     expect(history).toHaveLength(2);
     expect(history.map((h) => h.companyName).sort()).toEqual(["Apex Builders", "Coastal Homes"]);
     expect(history.map((h) => h.title).sort()).toEqual(["Job J-2027-0001", "Job J-2027-0002"]);
+
+    // A project manager only sees the jobs they manage (both test jobs share one PM).
+    const pm = await db.user.findFirstOrThrow({ where: { role: "PROJECT_MANAGER" } });
+    expect(await contactHistory(pm, ann.id)).toHaveLength(2);
+    expect(await contactHistory({ id: "another-pm", role: "PROJECT_MANAGER" }, ann.id)).toEqual([]);
+    expect(await contactHistory({ id: "x", role: "INSTALLER" }, ann.id)).toEqual([]);
   });
 });

@@ -43,7 +43,7 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-/** For pages: sends users with none of the permissions to the no-access page. */
+/** For pages, actions and routes: sends users with none of the permissions to the no-access page. */
 export async function requirePermission(...permissions: Permission[]): Promise<User> {
   const user = await requireUser();
   if (!permissions.some((p) => can(user.role, p))) redirect("/no-access");

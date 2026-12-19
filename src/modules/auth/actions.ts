@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { checkPassword } from "./password";
-import { checkTwoFactorCode } from "./two-factor";
+import { verifyCodeWithLockout } from "./code-lockout";
 import { getSession } from "./session";
 
 export type FormState = { error?: string };
@@ -25,16 +25,9 @@ export async function loginWithPassword(_: FormState, form: FormData): Promise<F
 export async function verifyTwoFactor(_: FormState, form: FormData): Promise<FormState> {
   const session = await getSession();
   if (session.stage !== "pending" || !session.userId) redirect("/login");
-  const user = await db.user.findUnique({ where: { id: session.userId } });
-  if (!user || !user.active || !user.totpSecret) redirect("/login");
-
-  const code = String(form.get("code") ?? "");
-  if (!(await checkTwoFactorCode(user.totpSecret, code))) {
-    return { error: "That code is not right. Check the time on your phone and try again." };
-  }
-  if (!user.totpEnabled) {
-    await db.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
-  }
+  const result = await verifyCodeWithLockout(session.userId, String(form.get("code") ?? ""));
+  if (!result) redirect("/login");
+  if (!result.ok) return { error: result.error };
   session.stage = "full";
   await session.save();
   redirect("/");

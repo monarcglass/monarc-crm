@@ -11,7 +11,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const user = await requirePermission("contacts.view");
   const contact = await getContact((await params).id);
   if (!contact) notFound();
-  const history = await contactHistory(contact.id);
+  const history = await contactHistory(user, contact.id);
   return (
     <>
       <AppHeader user={user} />

@@ -13,10 +13,10 @@ export function linkContactToJob(jobId: string, contactId: string) {
   });
 }
 
-/** Jobs a contact is linked to, newest first, with each job's company. */
-export function jobsForContact(contactId: string) {
+/** Jobs a contact is linked to that the actor may see, newest first, with each job's company. */
+export function jobsForContact(actor: Actor, contactId: string) {
   return db.job.findMany({
-    where: { contacts: { some: { contactId } } },
+    where: { contacts: { some: { contactId } }, ...visibleJobs(actor) },
     include: { company: true },
     orderBy: { createdAt: "desc" },
   });
@@ -32,8 +32,10 @@ export function canSeeJob(actor: Actor, job: Pick<Job, "projectManagerId">) {
   return can(actor.role, "jobs.assigned") && job.projectManagerId === actor.id;
 }
 
+/** The filter for jobs the actor may see: all of them, their own, or none. */
 function visibleJobs(actor: Actor) {
-  return can(actor.role, "jobs.view") ? {} : { projectManagerId: actor.id };
+  if (can(actor.role, "jobs.view")) return {};
+  return can(actor.role, "jobs.assigned") ? { projectManagerId: actor.id } : { id: { in: [] } };
 }
 
 export function listJobs(actor: Actor) {

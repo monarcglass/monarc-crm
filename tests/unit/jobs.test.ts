@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
-import { acceptQuoteAndCreateJob, declineQuote } from "@/modules/jobs/convert";
+import { acceptQuoteAndCreateJob, ConvertError, declineQuote } from "@/modules/jobs/convert";
 import { canSeeJob, getJobFor } from "@/modules/jobs/service";
 import { checkFormat, nextNumber, setJobNumberFormat } from "@/modules/jobs/numbering";
 import { dateOnly, todayInSydney } from "@/lib/format";
@@ -75,6 +75,20 @@ describe("converting an accepted quote into a job", () => {
     const job = await acceptQuoteAndCreateJob(sam, b.id, deposit(), TODAY);
     expect(job.contractValueCents).toBe(4_620_000);
     await expect(acceptQuoteAndCreateJob(sam, b.id, deposit(), TODAY)).rejects.toThrow(/already job/);
+  });
+
+  it("two accepts of the same quote at once make one job; the other is told it is already a job", async () => {
+    const q = await quote(sam, "Q-1");
+    const results = await Promise.allSettled([
+      acceptQuoteAndCreateJob(sam, q.id, deposit(), TODAY),
+      acceptQuoteAndCreateJob(sam, q.id, deposit(), TODAY),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const lost = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(lost.reason).toBeInstanceOf(ConvertError);
+    expect(lost.reason.message).toMatch(/already job/);
+    expect(await db.job.count()).toBe(1);
+    expect(await db.invoice.count()).toBe(1);
   });
 
   it("checks the deposit, its date and the project manager, and changes nothing on error", async () => {

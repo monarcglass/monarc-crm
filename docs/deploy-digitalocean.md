@@ -63,5 +63,10 @@ Send Claude the address (never passwords) so it can check the site is up.
   `bash /root/monarc-crm/deploy/setup.sh crm.monarc.au`
 - **If the address does not open** after step 2, the security certificate for the automatic
   address may not have been issued. Use your own address (above) instead.
+- **Locked out of logging in.** Five wrong 6-digit codes in a row lock that person's login
+  for 15 minutes; it then unlocks by itself. If someone keeps getting locked without typing
+  wrong codes, another person knows their password: change it. To unlock straight away, run
+  this in the server console (with their email):
+  `runuser -u postgres -- psql monarc_crm -c "UPDATE \"User\" SET \"failedCodes\" = 0, \"lockedUntil\" = NULL WHERE email = 'name@example.com'"`
 - **MYOB.** Once you have MYOB developer keys, they go in the file `/srv/monarc/shared/.env`
   on the server. Claude will walk you through it.

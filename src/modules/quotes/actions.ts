@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { parseAudToCents } from "@/lib/money";
+import { parseDateOnly } from "@/lib/format";
 import { FileError, readPdf } from "@/modules/files/service";
 import { importQuote, QuoteError } from "./import";
 
@@ -10,27 +11,20 @@ export type FormState = { error?: string };
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
 
-function dateField(form: FormData, name: string): Date | null | "bad" {
-  const s = field(form, name);
-  if (!s) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "bad";
-  const d = new Date(`${s}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? "bad" : d;
-}
-
 /** The manual quote form. It hands everything to importQuote, the single entry point. */
 export async function logQuoteAction(_: FormState, form: FormData): Promise<FormState> {
   const actor = await requirePermission("quotes.manage", "quotes.all");
   const valueCents = parseAudToCents(field(form, "value"));
   if (valueCents === null || Number.isNaN(valueCents)) return { error: "Enter the quote value in dollars (ex GST)." };
-  const sentDate = dateField(form, "sentDate");
+  const sentDate = parseDateOnly(field(form, "sentDate"));
   if (!sentDate || sentDate === "bad") return { error: "Enter the date the quote was sent." };
-  const validUntil = dateField(form, "validUntil");
+  const validUntil = parseDateOnly(field(form, "validUntil"));
   if (validUntil === "bad") return { error: "Enter a valid validity date." };
 
   let companyId: string;
   try {
-    const pdf = await readPdf(form.get("pdf") as File | null);
+    const upload = form.get("pdf");
+    const pdf = await readPdf(upload instanceof File ? upload : null);
     ({ companyId } = await importQuote(actor, {
       number: field(form, "number"),
       revision: field(form, "revision"),

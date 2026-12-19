@@ -6,7 +6,6 @@ import { clockOff, clockOn, parseBreakMinutes } from "./clock";
 import { clockPath, TimeError } from "./workers";
 import { workedMinutes } from "./timesheets";
 import { formatHours, formatTime } from "./sydney";
-import { db } from "@/lib/db";
 
 export type ClockState = { error?: string; done?: string };
 
@@ -15,15 +14,13 @@ export async function clockAction(token: string, _: ClockState, form: FormData):
   try {
     if (form.get("do") === "on") {
       const entry = await clockOn(token, pin, String(form.get("jobId") ?? ""));
-      const job = await db.job.findUniqueOrThrow({ where: { id: entry.jobId } });
       revalidatePath(clockPath(token));
-      return { done: `Clocked on at ${formatTime(entry.clockOnAt)} to job ${job.number}.` };
+      return { done: `Clocked on at ${formatTime(entry.clockOnAt)} to job ${entry.job.number}.` };
     }
     const entry = await clockOff(token, pin, parseBreakMinutes(String(form.get("breakMinutes") ?? "")));
-    const job = await db.job.findUniqueOrThrow({ where: { id: entry.jobId } });
     revalidatePath(clockPath(token));
     return {
-      done: `Clocked off at ${formatTime(entry.clockOffAt!)}. ${formatHours(workedMinutes(entry))} hours on job ${job.number}.`,
+      done: `Clocked off at ${formatTime(entry.clockOffAt!)}. ${formatHours(workedMinutes(entry))} hours on job ${entry.job.number}.`,
     };
   } catch (e) {
     if (e instanceof TimeError) return { error: e.message };

@@ -23,7 +23,13 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
           <dl className="details">
             <dt>Mobile</dt><dd>{worker.phone ?? "—"}</dd>
             <dt>Added</dt><dd>{formatDate(worker.createdAt)}</dd>
-            <dt>Now</dt><dd>{!worker.active ? "Left: link and PIN do not work" : open ? `On job ${open.job.number}` : "Off"}</dd>
+            <dt>Now</dt><dd>
+              {worker.active
+                ? open ? `On job ${open.job.number}` : "Off"
+                : open
+                  ? `Left: link and PIN do not work. Still clocked on to job ${open.job.number}: correct that time on the timesheet.`
+                  : "Left: link and PIN do not work"}
+            </dd>
             {worker.lockedUntil && worker.lockedUntil > new Date() && (
               <><dt>Locked</dt><dd>Too many wrong PINs. Setting a new PIN unlocks it.</dd></>
             )}

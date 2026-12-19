@@ -58,11 +58,6 @@ export function totalsOf(quotes: { isLatest: boolean; valueCents: number; status
   };
 }
 
-/** Totals for a builder's page. Only the latest revision of each quote counts. */
-export async function companyQuoteTotals(actor: Actor, companyId: string): Promise<QuoteTotals> {
-  return totalsOf(await quotesForCompany(actor, companyId));
-}
-
 /**
  * A builder's quotes grouped by the status of each quote's latest revision,
  * in the status list's order. Superseded revisions sit under their quote.

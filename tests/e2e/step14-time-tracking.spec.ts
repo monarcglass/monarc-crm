@@ -134,3 +134,22 @@ test("an unknown link shows nothing and asks for a new one", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
   await expect(page.getByLabel("PIN")).toHaveCount(0);
 });
+
+test("a correction form left open cannot wipe a clock-off the worker makes meanwhile", async ({ page }) => {
+  const worker = await db.worker.create({ data: { name: "Wes Worker", linkTokenHash: "y", pinHash: "y" } });
+  const clockOnAt = new Date(Date.now() - 3 * 3_600_000);
+  const entry = await db.timeEntry.create({ data: { workerId: worker.id, jobId, clockOnAt } });
+  await logIn(page, DIRECTOR.email, DIRECTOR.password, directorSecret);
+  await page.goto(`/timesheets/${entry.id}`);
+  await expect(page.getByLabel("Clocked off")).toHaveValue("");
+
+  // While the form is open, the worker clocks off on site.
+  const clockOffAt = new Date(Date.now() - 60_000);
+  await db.timeEntry.update({ where: { id: entry.id }, data: { clockOffAt, breakMinutes: 30 } });
+
+  await page.getByRole("button", { name: "Save correction" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "since clocked off" })).toBeVisible();
+  const kept = await db.timeEntry.findUniqueOrThrow({ where: { id: entry.id } });
+  expect(kept.clockOffAt).toEqual(clockOffAt);
+  expect(kept.breakMinutes).toBe(30);
+});

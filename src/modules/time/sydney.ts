@@ -26,7 +26,8 @@ export function fromSydney(local: string): Date | null {
   if (!m) return null;
   const [, y, mo, d, h = "00", mi = "00"] = m;
   const wall = Date.UTC(+y, +mo - 1, +d, +h, +mi);
-  if (Number.isNaN(wall) || new Date(wall).getUTCDate() !== +d) return null;
+  // Round trip: rejects 30 February, month 13, minute 99 and the like.
+  if (Number.isNaN(wall) || new Date(wall).toISOString().slice(0, 16) !== `${y}-${mo}-${d}T${h}:${mi}`) return null;
   let t = wall - offsetMs(new Date(wall));
   t = wall - offsetMs(new Date(t)); // second pass settles daylight-saving changeovers
   return new Date(t);
