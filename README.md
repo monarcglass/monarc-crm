@@ -60,7 +60,7 @@ not yet been run against a real MYOB company file.
 | Step | Story | Status |
 | --- | --- | --- |
 | 1 | Director logs in with two-factor and adds one user per role | Done (5 wrong codes in a row lock that login for 15 minutes) |
-| 2 | Sales adds a company and its contacts | Done (jobs are linked by test data until Step 11 adds job screens) |
+| 2 | Sales adds a company and its contacts | Done (contacts are linked to jobs under "People on this job" on the job page) |
 | 3 | Sales logs a new enquiry with its source | Done |
 | 4 | A website enquiry creates a lead by itself | Done (CRM-hosted form at /enquire; link or embed it from Settings → Website enquiries) |
 | 5 | Sales moves leads through the pipeline board | Done (drag on desktop, Move to list on phones; Lost needs a reason) |

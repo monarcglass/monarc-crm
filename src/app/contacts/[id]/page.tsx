@@ -46,7 +46,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
                 {history.map((h) => (
                   <tr key={`${h.kind}-${h.id}`}>
                     <td>{formatDate(h.date)}</td>
-                    <td className="nowrap">{h.title}</td>
+                    <td className="nowrap"><Link href={`/jobs/${h.id}`}>{h.title}</Link></td>
                     <td>{h.companyName}</td>
                   </tr>
                 ))}

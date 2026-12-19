@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/modules/auth/session";
+import { requirePermission, requireUser } from "@/modules/auth/session";
 import { parseAudToCents } from "@/lib/money";
 import { parseDateOnly } from "@/lib/format";
 import { acceptQuoteAndCreateJob, ConvertError, declineQuote } from "./convert";
+import { JobError, linkContactToJob, unlinkContactFromJob } from "./service";
 import { NumberFormatError, setJobNumberFormat } from "./numbering";
 
 export type FormState = { error?: string; saved?: boolean };
@@ -50,4 +51,29 @@ export async function setJobNumberFormatAction(_: FormState, form: FormData): Pr
   }
   revalidatePath("/settings/quotes");
   return { saved: true };
+}
+
+export async function linkContactAction(jobId: string, _: FormState, form: FormData): Promise<FormState> {
+  const actor = await requireUser();
+  const contactId = String(form.get("contactId") ?? "");
+  try {
+    await linkContactToJob(actor, jobId, contactId);
+  } catch (e) {
+    if (e instanceof JobError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath(`/contacts/${contactId}`);
+  return { saved: true };
+}
+
+export async function unlinkContactAction(jobId: string, contactId: string): Promise<void> {
+  const actor = await requireUser();
+  try {
+    await unlinkContactFromJob(actor, jobId, contactId);
+  } catch (e) {
+    if (!(e instanceof JobError)) throw e;
+  }
+  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath(`/contacts/${contactId}`);
 }

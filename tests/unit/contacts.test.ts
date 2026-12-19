@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { addCompany, addContact, ContactsError } from "@/modules/contacts/service";
 import { contactHistory } from "@/modules/contacts/history";
-import { linkContactToJob } from "@/modules/jobs/service";
+import { contactsOnJob, JobError, linkContactToJob, unlinkContactFromJob } from "@/modules/jobs/service";
 import { isValidAbn } from "@/modules/contacts/validation";
 import { can } from "@/modules/auth/permissions";
 import { createTestJob, resetDatabase } from "../helpers/db";
@@ -67,9 +67,10 @@ describe("contacts", () => {
     const ann = await addContact(sales, { firstName: "Ann", lastName: "Arch", email: "ann@studio.au", companyId: studio.id });
     const job1 = await createTestJob(db, { number: "J-2027-0001", companyId: apex.id });
     const job2 = await createTestJob(db, { number: "J-2027-0002", companyId: coastal.id });
-    await linkContactToJob(job1.id, ann.id);
-    await linkContactToJob(job2.id, ann.id);
-    await linkContactToJob(job2.id, ann.id); // linking twice does not duplicate
+    const director = { id: "director-1", role: "DIRECTOR" as const };
+    await linkContactToJob(director, job1.id, ann.id);
+    await linkContactToJob(director, job2.id, ann.id);
+    await linkContactToJob(director, job2.id, ann.id); // linking twice does not duplicate
 
     const history = await contactHistory({ ...sales, id: "sales-1" }, ann.id);
     expect(history).toHaveLength(2);
@@ -81,5 +82,41 @@ describe("contacts", () => {
     expect(await contactHistory(pm, ann.id)).toHaveLength(2);
     expect(await contactHistory({ id: "another-pm", role: "PROJECT_MANAGER" }, ann.id)).toEqual([]);
     expect(await contactHistory({ id: "x", role: "INSTALLER" }, ann.id)).toEqual([]);
+  });
+
+  it("only the job's project manager or the director changes the people on a job", async () => {
+    const apex = await addCompany(sales, { name: "Apex Builders", typeId: await typeId("BUILDER") });
+    const ann = await addContact(sales, { firstName: "Ann", lastName: "Arch", phone: "0400 111 222" });
+    const sid = await addContact(sales, { firstName: "Sid", lastName: "Super", phone: "0400 333 444" });
+    const job = await createTestJob(db, { number: "J-2027-0001", companyId: apex.id });
+    const pm = await db.user.findFirstOrThrow({ where: { role: "PROJECT_MANAGER" } });
+    const director = { id: "director-1", role: "DIRECTOR" as const };
+
+    for (const other of [
+      { id: "another-pm", role: "PROJECT_MANAGER" as const },
+      { id: "sales-1", role: "SALES" as const },
+      { id: "accounts-1", role: "ACCOUNTS" as const },
+      { id: "x", role: "INSTALLER" as const },
+    ]) {
+      await expect(linkContactToJob(other, job.id, ann.id)).rejects.toThrow(JobError);
+    }
+    expect(await contactsOnJob(job.id)).toEqual([]);
+
+    await linkContactToJob(pm, job.id, ann.id);
+    await linkContactToJob(director, job.id, sid.id);
+    await linkContactToJob(pm, job.id, ann.id); // twice: still one link
+    expect((await contactsOnJob(job.id)).map((c) => c.firstName)).toEqual(["Ann", "Sid"]);
+    expect(await contactHistory(pm, ann.id)).toHaveLength(1);
+
+    await expect(linkContactToJob(pm, job.id, "")).rejects.toThrow(/Choose a contact/);
+    await expect(linkContactToJob(pm, job.id, "no-such-contact")).rejects.toThrow(/Choose a contact/);
+    await expect(linkContactToJob(pm, "no-such-job", ann.id)).rejects.toThrow(JobError);
+
+    await expect(unlinkContactFromJob({ id: "sales-1", role: "SALES" }, job.id, ann.id)).rejects.toThrow(JobError);
+    await unlinkContactFromJob(pm, job.id, ann.id);
+    await unlinkContactFromJob(pm, job.id, ann.id); // already gone: no error
+    expect((await contactsOnJob(job.id)).map((c) => c.firstName)).toEqual(["Sid"]);
+    expect(await contactHistory(pm, ann.id)).toEqual([]);
+    expect(await db.contact.count()).toBe(2); // removing from a job keeps the contact
   });
 });
