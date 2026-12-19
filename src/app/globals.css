@@ -1,88 +1,109 @@
+/* MONARC brand package (docs/samples/): DM Sans for text, Italiana for page headlines. */
+@font-face { font-family: "DM Sans"; font-weight: 400; font-display: swap; src: url("/fonts/dm-sans-400.ttf") format("truetype"); }
+@font-face { font-family: "DM Sans"; font-weight: 600; font-display: swap; src: url("/fonts/dm-sans-600.ttf") format("truetype"); }
+/* Letters only: job and quote numbers in headlines stay in DM Sans, where 0 and 1 read clearly. */
+@font-face { font-family: "Italiana"; font-weight: 400; font-display: swap; src: url("/fonts/italiana-400.ttf") format("truetype"); unicode-range: U+0020, U+0026-0027, U+002C, U+002E, U+0041-005A, U+0061-007A, U+00C0-00FF; }
 :root {
+  /* Brand colours. Gold is an accent (edges, underlines, marks), never small text on white. */
   --gold: #c4a878;
   --charcoal: #191919;
-  --grey: #6b6b6b;
-  --line: #e4e0d8;
+  --black: #101010;
+  --ivory: #f6f3ed;
+  --sandstone: #d8cbb7;
+  --grey: #5c5c5c;
+  --bronze: #8a6f3c; /* gold darkened until link underlines show on white and ivory */
+  --line: #e6ddcf;
+  --field: #b9ad98;
   --error: #a12a2a;
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--charcoal);
-  background: #faf9f6;
+  background: var(--ivory);
   font-size: 16px;
+  line-height: 1.45;
 }
+button, input, select, textarea { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 2px; }
+header.bar :focus-visible { outline-color: var(--gold); }
 header.bar {
   background: var(--charcoal);
-  color: #fff;
+  color: var(--ivory);
+  border-bottom: 3px solid var(--gold);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1rem;
+  padding: 0.7rem 1rem;
   gap: 1rem;
 }
-.wordmark { color: var(--gold); font-weight: 700; letter-spacing: 0.25em; text-decoration: none; }
+img.logo { display: block; height: auto; max-width: 100%; }
+header.bar a.home { flex-shrink: 0; }
+/* Clear space around the full logo: half the symbol height. Never narrower than 250px. */
+img.logo.full { margin: 0.9rem 0 1.6rem; min-width: 250px; }
 header.bar nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-header.bar a, header.bar button.link { color: #fff; text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; padding: 0; }
+header.bar a, header.bar button.link { color: var(--ivory); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; padding: 0; }
 main { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem; }
-.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; }
+.card { background: #fff; border: 1px solid var(--sandstone); border-radius: 3px; padding: 1.25rem; }
 .narrow { max-width: 400px; margin: 3rem auto; }
-h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-h2 { font-size: 1.15rem; margin: 1.5rem 0 0.75rem; }
+h1 { font-family: "Italiana", "DM Sans", Georgia, serif; font-weight: 400; font-size: 2rem; line-height: 1.15; letter-spacing: 0.01em; margin: 0 0 1rem; }
+h2 { font-size: 0.85rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; margin: 1.75rem 0 0.75rem; }
 label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
 input, select {
   width: 100%;
   padding: 0.6rem;
   font-size: 1rem;
-  border: 1px solid #bdb7aa;
-  border-radius: 6px;
+  border: 1px solid var(--field);
+  border-radius: 3px;
   background: #fff;
 }
 button.primary {
   margin-top: 1rem;
-  background: var(--gold);
-  color: var(--charcoal);
+  background: var(--charcoal);
+  color: var(--ivory);
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 0.7rem 1.2rem;
   font-size: 1rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
+button.primary:hover:not(:disabled), a.button:hover { background: var(--black); box-shadow: inset 0 -3px 0 var(--gold); }
 .error { color: var(--error); margin-top: 0.75rem; }
 .ok { color: #2d6a2d; margin-top: 0.75rem; }
 .muted { color: var(--grey); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+th { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grey); border-bottom-color: var(--sandstone); }
 .grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 code.secret { word-break: break-all; font-size: 0.95rem; }
 textarea {
   width: 100%;
   padding: 0.6rem;
   font: inherit;
-  border: 1px solid #bdb7aa;
-  border-radius: 6px;
+  border: 1px solid var(--field);
+  border-radius: 3px;
   min-height: 5rem;
 }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .toolbar h1 { margin: 0; }
 a.button {
   display: inline-block;
-  background: var(--gold);
-  color: var(--charcoal);
-  border-radius: 6px;
+  background: var(--charcoal);
+  color: var(--ivory);
+  border-radius: 3px;
   padding: 0.55rem 1rem;
   font-weight: 600;
   text-decoration: none;
 }
-a { color: #7a6330; }
+a { color: var(--charcoal); text-decoration-color: var(--bronze); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 dl.details { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1rem; margin: 0; }
 dl.details dt { font-weight: 600; color: var(--grey); }
 dl.details dd { margin: 0; white-space: pre-wrap; }
 .required::after { content: " *"; color: var(--error); }
-header.bar a.wordmark { color: var(--gold); }
-header.bar .who { color: #bbb; }
+header.bar .who { color: var(--sandstone); }
 td.nowrap { white-space: nowrap; }
 @media (max-width: 600px) {
   header.bar { flex-wrap: wrap; row-gap: 0.5rem; }
@@ -93,19 +114,19 @@ main.wide { max-width: none; }
 .board { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 1rem; scroll-snap-type: x mandatory; }
 .column {
   flex: 0 0 260px;
-  background: #f0ede6;
-  border-radius: 8px;
+  background: #ebe4d7;
+  border-radius: 3px;
   padding: 0.75rem;
   scroll-snap-align: start;
 }
-.column h2 { font-size: 1rem; margin: 0; }
+.column h2 { font-size: 0.8rem; letter-spacing: 0.06em; margin: 0; }
 .column .meta { font-size: 0.85rem; color: var(--grey); margin: 0.15rem 0 0.75rem; }
 .column ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.lead-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 6px; padding: 0.6rem; }
+.lead-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 3px; padding: 0.6rem; }
 .lead-card strong { display: block; }
 .lead-card .small { font-size: 0.85rem; color: var(--grey); }
 @media (max-width: 600px) { .column { flex-basis: 85vw; } }
-.column.over { outline: 2px dashed var(--gold); outline-offset: -2px; }
+.column.over { outline: 2px dashed var(--charcoal); outline-offset: -2px; }
 .lead-card[draggable="true"] { cursor: grab; }
 .lead-card select.move { margin-top: 0.5rem; padding: 0.35rem; font-size: 0.9rem; }
 .overlay {
@@ -114,7 +135,7 @@ main.wide { max-width: none; }
 }
 .dialog { width: 100%; max-width: 420px; }
 button.secondary {
-  margin-top: 1rem; background: none; border: 1px solid #bdb7aa; border-radius: 6px;
+  margin-top: 1rem; background: none; border: 1px solid var(--field); border-radius: 3px;
   padding: 0.7rem 1.2rem; font-size: 1rem; cursor: pointer;
 }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -127,7 +148,7 @@ ul.openings { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75r
 ul.openings .size { font-size: 1.15rem; font-weight: 600; margin: 0.25rem 0; }
 .small { font-size: 0.85rem; }
 .photos { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
-.photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.photos img { width: 96px; height: 96px; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); }
 input[type="file"] { padding: 0.5rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Tables marked "stack" become one card per row on phones, with each cell labelled. */
@@ -141,7 +162,7 @@ input[type="file"] { padding: 0.5rem; }
 tr.superseded td { color: var(--grey); }
 /* Stat tiles: label, value, note. Text stays in text colours; gold marks the edge only. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 0.5rem; }
-.tile { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 8px; padding: 0.75rem 0.9rem; }
+.tile { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 3px; padding: 0.75rem 0.9rem; }
 .tile-label { font-size: 0.85rem; color: var(--grey); }
 .tile-value { font-size: 1.4rem; font-weight: 600; margin: 0.15rem 0; font-variant-numeric: tabular-nums; }
 .tile-note { font-size: 0.85rem; color: var(--grey); }
@@ -154,7 +175,7 @@ button.small-button { margin-top: 0; padding: 0.45rem 0.8rem; font-size: 0.9rem;
 .count { display: inline-block; background: var(--gold); color: var(--charcoal); border-radius: 999px; font-size: 0.85rem; padding: 0 0.55rem; vertical-align: middle; }
 td.actions { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; }
 td.actions form { display: inline; }
-button.link { background: none; border: 0; padding: 0; font: inherit; color: #7a6330; text-decoration: underline; cursor: pointer; }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--charcoal); text-decoration: underline; text-decoration-color: var(--bronze); text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 600px) { table.stack td.actions::before { content: ""; } }
 /* Worker clock page: phone first, big targets. */
 main.clock { max-width: 480px; }
@@ -162,3 +183,5 @@ main.clock .status { font-size: 1.1rem; margin-top: 0; }
 main.clock .status.on { border-left: 4px solid var(--gold); padding-left: 0.6rem; }
 button.primary.big { width: 100%; padding: 1rem; font-size: 1.2rem; }
 tr.open td { background: #fbf6ea; }
+/* Once installed on the phone, the clock page no longer offers to install itself. */
+@media (display-mode: standalone) { .install-hint { display: none; } }
