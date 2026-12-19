@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { newLinkAction, setPayRateAction, setPinAction } from "@/modules/time/actions";
+import { newLinkAction, setPayAction, setPinAction } from "@/modules/time/actions";
 import { LinkBox } from "../LinkBox";
 
 export function NewLinkForm({ workerId }: { workerId: string }) {
@@ -29,13 +29,22 @@ export function PinForm({ workerId }: { workerId: string }) {
   );
 }
 
-export function PayRateForm({ workerId, current }: { workerId: string; current: string }) {
-  const [state, action, pending] = useActionState(setPayRateAction.bind(null, workerId), {});
+export function PayForm({ workerId, current }: { workerId: string; current: { payRate: string; onCost: string } }) {
+  const [state, action, pending] = useActionState(setPayAction.bind(null, workerId), {});
   return (
     <form action={action}>
-      <label htmlFor="payRate">Pay rate ($ per hour)</label>
-      <input id="payRate" name="payRate" inputMode="decimal" defaultValue={current} placeholder="e.g. 45.50"
-        autoComplete="off" style={{ maxWidth: 160 }} />
+      <div className="grid">
+        <div>
+          <label htmlFor="payRate">Pay rate ($ per hour)</label>
+          <input id="payRate" name="payRate" inputMode="decimal" defaultValue={current.payRate} placeholder="e.g. 45.50"
+            autoComplete="off" />
+        </div>
+        <div>
+          <label htmlFor="onCost">On-cost (%)</label>
+          <input id="onCost" name="onCost" inputMode="decimal" defaultValue={current.onCost} placeholder="e.g. 35"
+            autoComplete="off" />
+        </div>
+      </div>
       {state.error && <p className="error" role="alert">{state.error}</p>}
       {state.saved && <p className="ok" role="status">Pay rate saved.</p>}
       <button className="primary" type="submit" disabled={pending}>Save pay rate</button>

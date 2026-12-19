@@ -331,6 +331,9 @@ model Worker {
   lockedUntil   DateTime? // set after too many wrong PINs
   // AUD per hour, in cents. Only the director sees or changes it (pay.manage).
   payRateCents  Int?
+  // On-costs on top of the rate (super, paid leave, workers' comp, payroll tax...), in
+  // hundredths of a percent: 3500 = 35%. Director only, like the rate.
+  onCostBasisPoints Int?
   active        Boolean     @default(true)
   timeEntries   TimeEntry[]
   createdAt     DateTime    @default(now())
@@ -350,6 +353,8 @@ model TimeEntry {
   // The worker's pay rate (cents per hour) when the entry closed, so later rate changes
   // do not change past costs. Empty if no rate was set yet.
   payRateCents Int?
+  // The worker's on-cost when the entry closed (hundredths of a percent). Empty if none was set yet.
+  onCostBasisPoints Int?
   // Who last corrected this entry in the office, and when.
   editedById   String?
   editedBy     User?     @relation(fields: [editedById], references: [id])

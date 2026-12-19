@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { appOrigin } from "@/lib/origin";
 import {
-  addWorker, clockPath, newWorkerLink, parsePayRate, setWorkerActive, setWorkerPayRate, setWorkerPin, TimeError,
+  addWorker, clockPath, newWorkerLink, parseOnCost, parsePayRate, setWorkerActive, setWorkerPay, setWorkerPin, TimeError,
 } from "./workers";
 import { correctEntry } from "./timesheets";
 import { parseBreakMinutes } from "./clock";
@@ -28,6 +28,7 @@ export async function addWorkerAction(_: WorkerState, form: FormData): Promise<W
       phone: String(form.get("phone") ?? ""),
       pin: String(form.get("pin") ?? ""),
       payRateCents: parsePayRate(String(form.get("payRate") ?? "")),
+      onCostBasisPoints: parseOnCost(String(form.get("onCost") ?? "")),
     });
     revalidatePath("/settings/workers");
     return { name: worker.name, link: await linkFor(token) };
@@ -55,10 +56,13 @@ export async function setPinAction(workerId: string, _: WorkerState, form: FormD
   }
 }
 
-export async function setPayRateAction(workerId: string, _: WorkerState, form: FormData): Promise<WorkerState> {
+export async function setPayAction(workerId: string, _: WorkerState, form: FormData): Promise<WorkerState> {
   const actor = await requirePermission("pay.manage");
   try {
-    await setWorkerPayRate(actor, workerId, parsePayRate(String(form.get("payRate") ?? "")));
+    await setWorkerPay(actor, workerId, {
+      payRateCents: parsePayRate(String(form.get("payRate") ?? "")),
+      onCostBasisPoints: parseOnCost(String(form.get("onCost") ?? "")),
+    });
   } catch (e) {
     return failed(e);
   }

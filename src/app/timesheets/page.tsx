@@ -35,7 +35,7 @@ export default async function TimesheetsPage({ searchParams }: { searchParams: P
             <p className="muted" style={{ margin: 0 }}>No time logged this week.</p>
           ) : (
             <table aria-label="Hours by worker">
-              <thead><tr><th>Worker</th><th>Hours</th>{showPay && <th>Cost</th>}</tr></thead>
+              <thead><tr><th>Worker</th><th>Hours</th>{showPay && <th>Cost incl. on-cost</th>}</tr></thead>
               <tbody>
                 {totals.map((t) => (
                   <tr key={t.workerId}>

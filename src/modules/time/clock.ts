@@ -85,7 +85,10 @@ export async function clockOff(token: string, pin: string, breakMinutes: number,
     if (breakMinutes > 0 && breakMinutes >= spanMinutes) {
       throw new TimeError("The break is longer than the time you were clocked on.");
     }
-    const { payRateCents } = await tx.worker.findUniqueOrThrow({ where: { id: workerId } });
-    return tx.timeEntry.update({ where: { id: open.id }, data: { clockOffAt: now, breakMinutes, payRateCents } });
+    const { payRateCents, onCostBasisPoints } = await tx.worker.findUniqueOrThrow({ where: { id: workerId } });
+    return tx.timeEntry.update({
+      where: { id: open.id },
+      data: { clockOffAt: now, breakMinutes, payRateCents, onCostBasisPoints },
+    });
   });
 }

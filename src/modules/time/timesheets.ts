@@ -13,10 +13,16 @@ export function workedMinutes(entry: Pick<TimeEntry, "clockOnAt" | "clockOffAt" 
   return Math.max(0, span - entry.breakMinutes);
 }
 
-/** Labour cost of a closed entry at the rate it closed with, in cents; null if it has no rate. */
-export function entryCostCents(entry: Pick<TimeEntry, "clockOnAt" | "clockOffAt" | "breakMinutes" | "payRateCents">): number | null {
+/**
+ * Labour cost of a closed entry, in cents: hours × rate × (1 + on-cost), at the rate and
+ * on-cost it closed with. Null if it has no rate; no on-cost counts as 0%.
+ */
+export function entryCostCents(
+  entry: Pick<TimeEntry, "clockOnAt" | "clockOffAt" | "breakMinutes" | "payRateCents" | "onCostBasisPoints">,
+): number | null {
   if (!entry.clockOffAt || entry.payRateCents === null) return null;
-  return Math.round((workedMinutes(entry) * entry.payRateCents) / 60);
+  const perHour = entry.payRateCents * (1 + (entry.onCostBasisPoints ?? 0) / 10_000);
+  return Math.round((workedMinutes(entry) * perHour) / 60);
 }
 
 /**
@@ -36,9 +42,9 @@ export async function weekTimesheet(actor: Actor, monday: string) {
     },
     orderBy: [{ worker: { name: "asc" } }, { clockOnAt: "asc" }],
   });
-  const entries = rows.map(({ payRateCents, ...e }) => ({
+  const entries = rows.map(({ payRateCents, onCostBasisPoints, ...e }) => ({
     ...e,
-    costCents: showPay ? entryCostCents({ ...e, payRateCents }) : null,
+    costCents: showPay ? entryCostCents({ ...e, payRateCents, onCostBasisPoints }) : null,
   }));
   type Total = { workerId: string; name: string; minutes: number; open: boolean; costCents: number | null; unpriced: boolean };
   const byWorker = new Map<string, Total>();
@@ -104,13 +110,17 @@ export async function correctEntry(actor: Actor, entryId: string, input: Correct
     });
     if (other) throw new TimeError("This worker is already clocked on elsewhere. Enter a clock-off time.");
   }
-  // A corrected entry keeps the rate it closed with; one closed here takes the worker's current rate.
+  // A corrected entry keeps the rate and on-cost it closed with; anything missing on a
+  // closed entry takes the worker's current one.
   let payRateCents = clockOffAt ? entry.payRateCents : null;
-  if (clockOffAt && payRateCents === null) {
-    payRateCents = (await db.worker.findUniqueOrThrow({ where: { id: entry.workerId } })).payRateCents;
+  let onCostBasisPoints = clockOffAt ? entry.onCostBasisPoints : null;
+  if (clockOffAt && (payRateCents === null || onCostBasisPoints === null)) {
+    const worker = await db.worker.findUniqueOrThrow({ where: { id: entry.workerId } });
+    payRateCents ??= worker.payRateCents;
+    onCostBasisPoints ??= worker.onCostBasisPoints;
   }
   return db.timeEntry.update({
     where: { id: entry.id },
-    data: { jobId, clockOnAt, clockOffAt, breakMinutes, payRateCents, editedById: actor.id, editedAt: now },
+    data: { jobId, clockOnAt, clockOffAt, breakMinutes, payRateCents, onCostBasisPoints, editedById: actor.id, editedAt: now },
   });
 }

@@ -28,6 +28,12 @@ export function AddWorkerForm({ showPay }: { showPay: boolean }) {
               <input id="payRate" name="payRate" inputMode="decimal" placeholder="e.g. 45.50" autoComplete="off" />
             </div>
           )}
+          {showPay && (
+            <div>
+              <label htmlFor="onCost">On-cost (%)</label>
+              <input id="onCost" name="onCost" inputMode="decimal" placeholder="e.g. 35" autoComplete="off" />
+            </div>
+          )}
         </div>
         {state.error && <p className="error" role="alert">{state.error}</p>}
         <button className="primary" type="submit" disabled={pending}>Add worker</button>

@@ -48,7 +48,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {minutes !== null && <><dt>Hours logged</dt><dd data-testid="job-hours">{formatHours(minutes)}</dd></>}
             {labour && (
               <>
-                <dt>Labour cost</dt>
+                <dt>Labour cost (incl. on-costs)</dt>
                 <dd data-testid="job-labour">
                   {formatAud(labour.costCents)}
                   {labour.unpricedMinutes > 0 && ` + ${formatHours(labour.unpricedMinutes)} h with no pay rate`}

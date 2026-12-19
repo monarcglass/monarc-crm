@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
-import { canManagePay, getWorker } from "@/modules/time/workers";
+import { allInRateCents, canManagePay, formatOnCost, getWorker } from "@/modules/time/workers";
 import { formatAud } from "@/lib/money";
 import { setActiveAction } from "@/modules/time/actions";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
-import { NewLinkForm, PayRateForm, PinForm } from "./WorkerForms";
+import { NewLinkForm, PayForm, PinForm } from "./WorkerForms";
 
 export default async function WorkerPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("time.manage");
@@ -31,16 +31,23 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
         </div>
         {canManagePay(user) && (
           <>
-            <h2>Pay rate</h2>
+            <h2>Pay rate and on-cost</h2>
             <div className="card">
               <p style={{ marginTop: 0 }} data-testid="pay-rate">
-                {worker.payRateCents ? `${formatAud(worker.payRateCents)} per hour` : "No pay rate set."}
+                {worker.payRateCents
+                  ? `${formatAud(worker.payRateCents)} per hour + ${formatOnCost(worker.onCostBasisPoints ?? 0)} on-cost` +
+                    ` = ${formatAud(allInRateCents(worker.payRateCents, worker.onCostBasisPoints))} per hour all-in`
+                  : "No pay rate set."}
               </p>
               <p className="muted small">
-                Only the director sees this. A new rate costs time clocked off from now on; earlier time keeps
-                the rate it was worked at (time with no rate yet takes the new one).
+                Only the director sees this. The on-cost covers super, paid leave, workers&apos; comp, payroll tax
+                and the like (for a subcontractor on an all-in rate, use 0). Changes cost time clocked off from now
+                on; earlier time keeps what it was worked at (time with no rate or on-cost yet takes the new one).
               </p>
-              <PayRateForm workerId={worker.id} current={worker.payRateCents ? (worker.payRateCents / 100).toFixed(2) : ""} />
+              <PayForm workerId={worker.id} current={{
+                payRate: worker.payRateCents ? (worker.payRateCents / 100).toFixed(2) : "",
+                onCost: worker.onCostBasisPoints !== null ? String(worker.onCostBasisPoints / 100) : "",
+              }} />
             </div>
           </>
         )}

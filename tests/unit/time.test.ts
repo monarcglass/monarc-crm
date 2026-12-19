@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Job, User } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
-  addWorker, parsePayRate, setWorkerPayRate, LOCK_MINUTES, MAX_TRIES, newWorkerLink, setWorkerActive, setWorkerPin, TimeError, workerByToken,
+  addWorker, allInRateCents, formatOnCost, parseOnCost, parsePayRate, setWorkerPay, LOCK_MINUTES, MAX_TRIES, newWorkerLink, setWorkerActive, setWorkerPin, TimeError, workerByToken,
 } from "@/modules/time/workers";
 import { clockOff, clockOn, openJobsForClock, parseBreakMinutes } from "@/modules/time/clock";
 import {
@@ -184,7 +184,7 @@ describe("pay rates: the director only", () => {
   });
 
   it("costs time at the rate the worker had when they clocked off", async () => {
-    await setWorkerPayRate(director, workerId, 4550);
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: null });
     const entry = await day("2027-03-01");
     expect(entry.payRateCents).toBe(4550);
     expect(entryCostCents(entry)).toBe(36_400); // 8 h × $45.50
@@ -192,9 +192,9 @@ describe("pay rates: the director only", () => {
   });
 
   it("a new rate does not change time already costed", async () => {
-    await setWorkerPayRate(director, workerId, 4000);
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: null });
     await day("2027-03-01");
-    await setWorkerPayRate(director, workerId, 5000);
+    await setWorkerPay(director, workerId, { payRateCents: 5000, onCostBasisPoints: null });
     await day("2027-03-02");
     expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 32_000 + 40_000, unpricedMinutes: 0 });
   });
@@ -202,12 +202,12 @@ describe("pay rates: the director only", () => {
   it("time worked before any rate was set takes the first rate", async () => {
     await day("2027-03-01");
     expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 0, unpricedMinutes: 480 });
-    await setWorkerPayRate(director, workerId, 4000);
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: null });
     expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 32_000, unpricedMinutes: 0 });
   });
 
   it("the director sees costs on the timesheet", async () => {
-    await setWorkerPayRate(director, workerId, 4550);
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: null });
     await day("2027-03-01");
     const week = await weekTimesheet(director, "2027-03-01");
     expect(week.showPay).toBe(true);
@@ -215,7 +215,7 @@ describe("pay rates: the director only", () => {
   });
 
   it("accounts gets hours but no rate or cost", async () => {
-    await setWorkerPayRate(director, workerId, 4550);
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: null });
     await day("2027-03-01");
     const week = await weekTimesheet(accounts, "2027-03-01");
     expect(week.showPay).toBe(false);
@@ -228,8 +228,54 @@ describe("pay rates: the director only", () => {
   });
 
   it("accounts and sales cannot change a pay rate", async () => {
-    for (const u of [accounts, sales]) await expect(setWorkerPayRate(u, workerId, 9900)).rejects.toThrow(TimeError);
+    for (const u of [accounts, sales]) await expect(setWorkerPay(u, workerId, { payRateCents: 9900, onCostBasisPoints: null })).rejects.toThrow(TimeError);
     expect((await db.worker.findUniqueOrThrow({ where: { id: workerId } })).payRateCents).toBeNull();
+  });
+
+  it("adds the worker's on-cost to the cost of their time", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: 3500 });
+    const entry = await day("2027-03-01");
+    expect(entry.onCostBasisPoints).toBe(3500);
+    expect(entryCostCents(entry)).toBe(49_140); // 8 h × $45.50 × 1.35
+    expect((await weekTimesheet(director, "2027-03-01")).totals[0].costCents).toBe(49_140);
+    expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 49_140, unpricedMinutes: 0 });
+  });
+
+  it("a new on-cost does not change time already costed", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: 2500 });
+    await day("2027-03-01"); // 8 h × $50.00 = $400
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: 0 });
+    await day("2027-03-02"); // 8 h × $40.00 = $320
+    expect((await labourCostOnJob(director, job.id))!.costCents).toBe(40_000 + 32_000);
+  });
+
+  it("time costed before on-costs were set takes the first on-cost", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: null });
+    await day("2027-03-01");
+    expect((await labourCostOnJob(director, job.id))!.costCents).toBe(32_000); // no on-cost counts as 0%
+    await setWorkerPay(director, workerId, { payRateCents: 4000, onCostBasisPoints: 1800 });
+    expect((await labourCostOnJob(director, job.id))!.costCents).toBe(37_760); // × 1.18
+  });
+
+  it("accounts never gets the on-cost", async () => {
+    await setWorkerPay(director, workerId, { payRateCents: 4550, onCostBasisPoints: 3500 });
+    await day("2027-03-01");
+    const week = JSON.stringify(await weekTimesheet(accounts, "2027-03-01"));
+    expect(week).not.toContain("onCost");
+    expect(week).not.toContain("3500");
+    await expect(setWorkerPay(accounts, workerId, { payRateCents: null, onCostBasisPoints: 0 })).rejects.toThrow(TimeError);
+  });
+
+  it("reads and shows on-costs as percentages", () => {
+    expect(parseOnCost("35")).toBe(3500);
+    expect(parseOnCost("17.5%")).toBe(1750);
+    expect(parseOnCost("0")).toBe(0);
+    expect(parseOnCost("")).toBeNull();
+    for (const bad of ["-5", "101", "abc", "1.234"]) expect(() => parseOnCost(bad)).toThrow(TimeError);
+    expect(formatOnCost(1750)).toBe("17.5%");
+    expect(formatOnCost(3500)).toBe("35%");
+    expect(allInRateCents(4550, 3500)).toBe(6143);
+    expect(allInRateCents(4550, null)).toBe(4550);
   });
 
   it("reads rates in dollars per hour", () => {

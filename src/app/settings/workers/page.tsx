@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePermission } from "@/modules/auth/session";
-import { canManagePay, listWorkers } from "@/modules/time/workers";
+import { canManagePay, formatOnCost, listWorkers } from "@/modules/time/workers";
 import { formatAud } from "@/lib/money";
 import { AppHeader } from "@/components/AppHeader";
 import { SettingsNav } from "../SettingsNav";
@@ -36,7 +36,9 @@ export default async function WorkersSettingsPage() {
                   <tr key={w.id}>
                     <td data-label="Name"><Link href={`/settings/workers/${w.id}`}>{w.name}</Link></td>
                     <td data-label="Phone">{w.phone}</td>
-                    {showPay && <td data-label="Pay rate">{w.payRateCents ? `${formatAud(w.payRateCents)}/h` : "Not set"}</td>}
+                    {showPay && <td data-label="Pay rate">{w.payRateCents
+                      ? `${formatAud(w.payRateCents)}/h + ${formatOnCost(w.onCostBasisPoints ?? 0)}`
+                      : "Not set"}</td>}
                     <td data-label="Now">
                       {!w.active ? "Left (link off)" : w.timeEntries[0] ? `On job ${w.timeEntries[0].job.number}` : "Off"}
                     </td>

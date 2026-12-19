@@ -34,6 +34,7 @@ test("a worker clocks on and off from their link with a PIN, and the director se
   await page.getByLabel("Name").fill("Wes Worker");
   await page.getByLabel("4-digit PIN").fill("4821");
   await page.getByLabel("Pay rate ($ per hour)").fill("45.50");
+  await page.getByLabel("On-cost (%)").fill("35");
   await page.getByRole("button", { name: "Add worker" }).click();
   const link = await page.getByTestId("worker-link").textContent();
   expect(link).toMatch(/\/clock\/[A-Za-z0-9_-]{32}$/);
@@ -74,7 +75,7 @@ test("a worker clocks on and off from their link with a PIN, and the director se
   const totals = page.getByRole("table", { name: "Hours by worker" });
   await expect(totals).toContainText("Wes Worker");
   await expect(totals).toContainText("8.00");
-  await expect(totals).toContainText("$364.00"); // 8 h × $45.50
+  await expect(totals).toContainText("$491.40"); // 8 h × $45.50 × 1.35
   await expect(page.getByRole("table", { name: "Time entries" })).toContainText("J-2027-0001");
 
   await page.getByRole("link", { name: "Correct" }).click();
@@ -82,31 +83,32 @@ test("a worker clocks on and off from their link with a PIN, and the director se
   await page.getByRole("button", { name: "Save correction" }).click();
   await expect(page).toHaveURL(/\/timesheets\?week=/);
   await expect(totals).toContainText("7.50");
-  await expect(totals).toContainText("$341.25");
+  await expect(totals).toContainText("$460.69"); // 7.5 h × $45.50 × 1.35
   await expect(page.getByRole("table", { name: "Time entries" })).toContainText("(corrected)");
 
   await page.goto(`/jobs/${jobId}`);
   await expect(page.getByTestId("job-hours")).toHaveText("7.50");
-  await expect(page.getByTestId("job-labour")).toHaveText("$341.25");
+  await expect(page.getByTestId("job-labour")).toHaveText("$460.69");
 
   // The director changes the rate on the worker's page.
   await page.goto("/settings/workers");
-  await expect(page.getByRole("table", { name: "Workers" })).toContainText("$45.50/h");
+  await expect(page.getByRole("table", { name: "Workers" })).toContainText("$45.50/h + 35%");
   await page.getByRole("link", { name: "Wes Worker" }).click();
   await expect(page.getByRole("heading", { name: "Wes Worker" })).toBeVisible();
   await page.getByLabel("Pay rate ($ per hour)").fill("48");
+  await page.getByLabel("On-cost (%)").fill("18");
   await page.getByRole("button", { name: "Save pay rate" }).click();
-  await expect(page.getByTestId("pay-rate")).toHaveText("$48.00 per hour");
+  await expect(page.getByTestId("pay-rate")).toHaveText("$48.00 per hour + 18% on-cost = $56.64 per hour all-in");
   // Time already worked keeps the rate it was worked at.
   await page.goto(`/jobs/${jobId}`);
-  await expect(page.getByTestId("job-labour")).toHaveText("$341.25");
+  await expect(page.getByTestId("job-labour")).toHaveText("$460.69");
 });
 
 test("accounts sees the hours but cannot correct them or manage workers", async ({ page }) => {
-  const worker = await db.worker.create({ data: { name: "Wes Worker", linkTokenHash: "x", pinHash: "x", payRateCents: 4550 } });
+  const worker = await db.worker.create({ data: { name: "Wes Worker", linkTokenHash: "x", pinHash: "x", payRateCents: 4550, onCostBasisPoints: 3500 } });
   const clockOffAt = new Date(Date.now() - 60 * 60_000);
   const entry = await db.timeEntry.create({
-    data: { workerId: worker.id, jobId, clockOnAt: new Date(clockOffAt.getTime() - 4 * 3_600_000), clockOffAt, payRateCents: 4550 },
+    data: { workerId: worker.id, jobId, clockOnAt: new Date(clockOffAt.getTime() - 4 * 3_600_000), clockOffAt, payRateCents: 4550, onCostBasisPoints: 3500 },
   });
   await logIn(page, ACCOUNTS.email, ACCOUNTS.password, accountsSecret);
   await page.getByRole("link", { name: "Timesheets" }).click();

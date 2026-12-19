@@ -18,6 +18,28 @@ export const canManageTime = (actor: Pick<User, "role">) => can(actor.role, "tim
 export const canManagePay = (actor: Pick<User, "role">) => can(actor.role, "pay.manage");
 
 export const MAX_PAY_RATE_CENTS = 50_000; // $500 an hour
+export const MAX_ON_COST_BASIS_POINTS = 10_000; // 100%
+
+/** Reads "35", "17.5" or "35%" as hundredths of a percent (3500). Blank means none set. */
+export function parseOnCost(input: string): number | null {
+  const s = input.replace(/[%\s]/g, "");
+  if (!s) return null;
+  const bp = /^\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : NaN;
+  if (Number.isNaN(bp) || bp > MAX_ON_COST_BASIS_POINTS) {
+    throw new TimeError("Enter the on-cost as a percentage from 0 to 100, e.g. 35.");
+  }
+  return bp;
+}
+
+/** 3500 → "35%", 1750 → "17.5%". */
+export function formatOnCost(bp: number): string {
+  return `${Number((bp / 100).toFixed(2))}%`;
+}
+
+/** What an hour really costs: the rate plus its on-cost, in cents. */
+export function allInRateCents(payRateCents: number, onCostBasisPoints: number | null): number {
+  return Math.round(payRateCents * (1 + (onCostBasisPoints ?? 0) / 10_000));
+}
 
 /** Reads "45", "45.50" or "$45.50" (per hour) as cents. Blank means no rate. */
 export function parsePayRate(input: string): number | null {
@@ -57,17 +79,20 @@ const hashPin = (pin: string) => bcrypt.hash(cleanPin(pin), 10);
 
 export async function addWorker(
   actor: Actor,
-  input: { name: string; phone?: string | null; pin: string; payRateCents?: number | null },
+  input: { name: string; phone?: string | null; pin: string; payRateCents?: number | null; onCostBasisPoints?: number | null },
 ): Promise<{ worker: Worker; token: string }> {
   requireManage(actor);
   const payRateCents = input.payRateCents ?? null;
-  if (payRateCents !== null && !canManagePay(actor)) throw new TimeError("Only the director can set pay rates.");
+  const onCostBasisPoints = input.onCostBasisPoints ?? null;
+  if ((payRateCents !== null || onCostBasisPoints !== null) && !canManagePay(actor)) {
+    throw new TimeError("Only the director can set pay rates.");
+  }
   const name = input.name.trim().slice(0, 100);
   if (!name) throw new TimeError("Enter the worker's name.");
   const phone = input.phone?.trim().slice(0, 40) || null;
   const pinHash = await hashPin(input.pin);
   const { token, linkTokenHash } = newToken();
-  const worker = await db.worker.create({ data: { name, phone, pinHash, linkTokenHash, payRateCents } });
+  const worker = await db.worker.create({ data: { name, phone, pinHash, linkTokenHash, payRateCents, onCostBasisPoints } });
   return { worker, token };
 }
 
@@ -88,20 +113,30 @@ export async function setWorkerPin(actor: Actor, workerId: string, pin: string):
   });
 }
 
+export type Pay = { payRateCents: number | null; onCostBasisPoints: number | null };
+
 /**
- * Sets a worker's hourly rate. It applies to time clocked off from now on; past entries keep
- * the rate they closed with, except entries that had no rate yet, which take this one.
+ * Sets a worker's hourly rate and on-cost. They apply to time clocked off from now on; past
+ * entries keep what they closed with, except entries that had no rate or no on-cost yet,
+ * which take the new one.
  */
-export async function setWorkerPayRate(actor: Actor, workerId: string, payRateCents: number | null): Promise<void> {
+export async function setWorkerPay(actor: Actor, workerId: string, { payRateCents, onCostBasisPoints }: Pay): Promise<void> {
   if (!canManagePay(actor)) throw new TimeError("Only the director can change pay rates.");
   if (payRateCents !== null && (!Number.isInteger(payRateCents) || payRateCents <= 0 || payRateCents > MAX_PAY_RATE_CENTS)) {
     throw new TimeError("Enter the pay rate in dollars per hour, e.g. 45.50.");
   }
+  if (onCostBasisPoints !== null &&
+    (!Number.isInteger(onCostBasisPoints) || onCostBasisPoints < 0 || onCostBasisPoints > MAX_ON_COST_BASIS_POINTS)) {
+    throw new TimeError("Enter the on-cost as a percentage from 0 to 100, e.g. 35.");
+  }
+  const closed = { workerId, clockOffAt: { not: null } };
   await db.$transaction([
-    db.worker.update({ where: { id: workerId }, data: { payRateCents } }),
+    db.worker.update({ where: { id: workerId }, data: { payRateCents, onCostBasisPoints } }),
     ...(payRateCents === null ? [] : [db.timeEntry.updateMany({
-      where: { workerId, payRateCents: null, clockOffAt: { not: null } },
-      data: { payRateCents },
+      where: { ...closed, payRateCents: null }, data: { payRateCents },
+    })]),
+    ...(onCostBasisPoints === null ? [] : [db.timeEntry.updateMany({
+      where: { ...closed, onCostBasisPoints: null }, data: { onCostBasisPoints },
     })]),
   ]);
 }
