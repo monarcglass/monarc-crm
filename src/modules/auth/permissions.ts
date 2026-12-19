@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   "invoices.manage", // send invoices to the accounting system and check payments
   "time.view", // see workers' timesheets and hours on every job
   "time.manage", // add workers, give out their clock links and PINs, correct time entries
+  "pay.manage", // see and change workers' pay rates and the labour cost of their time
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

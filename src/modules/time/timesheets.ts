@@ -1,6 +1,6 @@
 import type { TimeEntry, User } from "@prisma/client";
 import { db } from "@/lib/db";
-import { canManageTime, canViewTime, TimeError } from "./workers";
+import { canManagePay, canManageTime, canViewTime, TimeError } from "./workers";
 import { MAX_BREAK_MINUTES } from "./clock";
 import { weekRange } from "./sydney";
 
@@ -13,23 +13,60 @@ export function workedMinutes(entry: Pick<TimeEntry, "clockOnAt" | "clockOffAt" 
   return Math.max(0, span - entry.breakMinutes);
 }
 
-/** Every entry that started in the Sydney week from that Monday, with hours per worker. */
+/** Labour cost of a closed entry at the rate it closed with, in cents; null if it has no rate. */
+export function entryCostCents(entry: Pick<TimeEntry, "clockOnAt" | "clockOffAt" | "breakMinutes" | "payRateCents">): number | null {
+  if (!entry.clockOffAt || entry.payRateCents === null) return null;
+  return Math.round((workedMinutes(entry) * entry.payRateCents) / 60);
+}
+
+/**
+ * Every entry that started in the Sydney week from that Monday, with hours per worker.
+ * Costs are only worked out for the director; everyone else gets null, never the rate.
+ */
 export async function weekTimesheet(actor: Actor, monday: string) {
   if (!canViewTime(actor)) throw new TimeError("You cannot see timesheets.");
+  const showPay = canManagePay(actor);
   const { from, to } = weekRange(monday);
-  const entries = await db.timeEntry.findMany({
+  const rows = await db.timeEntry.findMany({
     where: { clockOnAt: { gte: from, lt: to } },
-    include: { worker: true, job: { include: { company: true } }, editedBy: true },
+    include: {
+      worker: { select: { name: true } },
+      job: { select: { number: true, company: { select: { name: true } } } },
+      editedBy: { select: { name: true } },
+    },
     orderBy: [{ worker: { name: "asc" } }, { clockOnAt: "asc" }],
   });
-  const byWorker = new Map<string, { workerId: string; name: string; minutes: number; open: boolean }>();
+  const entries = rows.map(({ payRateCents, ...e }) => ({
+    ...e,
+    costCents: showPay ? entryCostCents({ ...e, payRateCents }) : null,
+  }));
+  type Total = { workerId: string; name: string; minutes: number; open: boolean; costCents: number | null; unpriced: boolean };
+  const byWorker = new Map<string, Total>();
   for (const e of entries) {
-    const row = byWorker.get(e.workerId) ?? { workerId: e.workerId, name: e.worker.name, minutes: 0, open: false };
+    const row = byWorker.get(e.workerId) ??
+      { workerId: e.workerId, name: e.worker.name, minutes: 0, open: false, costCents: showPay ? 0 : null, unpriced: false };
     row.minutes += workedMinutes(e);
     row.open ||= !e.clockOffAt;
+    if (showPay && e.clockOffAt) {
+      if (e.costCents === null) row.unpriced = true;
+      else row.costCents! += e.costCents;
+    }
     byWorker.set(e.workerId, row);
   }
-  return { entries, totals: [...byWorker.values()] };
+  return { entries, totals: [...byWorker.values()], showPay };
+}
+
+/** Labour cost on a job for the director: cost of priced time, and minutes with no rate. */
+export async function labourCostOnJob(actor: Actor, jobId: string) {
+  if (!canManagePay(actor)) return null;
+  const entries = await db.timeEntry.findMany({ where: { jobId, clockOffAt: { not: null } } });
+  let costCents = 0, unpricedMinutes = 0;
+  for (const e of entries) {
+    const cost = entryCostCents(e);
+    if (cost === null) unpricedMinutes += workedMinutes(e);
+    else costCents += cost;
+  }
+  return { costCents, unpricedMinutes };
 }
 
 /** Total minutes logged against a job, for people who can see timesheets. */
@@ -67,8 +104,13 @@ export async function correctEntry(actor: Actor, entryId: string, input: Correct
     });
     if (other) throw new TimeError("This worker is already clocked on elsewhere. Enter a clock-off time.");
   }
+  // A corrected entry keeps the rate it closed with; one closed here takes the worker's current rate.
+  let payRateCents = clockOffAt ? entry.payRateCents : null;
+  if (clockOffAt && payRateCents === null) {
+    payRateCents = (await db.worker.findUniqueOrThrow({ where: { id: entry.workerId } })).payRateCents;
+  }
   return db.timeEntry.update({
     where: { id: entry.id },
-    data: { jobId, clockOnAt, clockOffAt, breakMinutes, editedById: actor.id, editedAt: now },
+    data: { jobId, clockOnAt, clockOffAt, breakMinutes, payRateCents, editedById: actor.id, editedAt: now },
   });
 }

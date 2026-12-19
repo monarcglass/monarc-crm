@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
 import { appOrigin } from "@/lib/origin";
-import { addWorker, clockPath, newWorkerLink, setWorkerActive, setWorkerPin, TimeError } from "./workers";
+import {
+  addWorker, clockPath, newWorkerLink, parsePayRate, setWorkerActive, setWorkerPayRate, setWorkerPin, TimeError,
+} from "./workers";
 import { correctEntry } from "./timesheets";
 import { parseBreakMinutes } from "./clock";
 import { fromSydney, mondayOf, sydneyDate } from "./sydney";
@@ -25,6 +27,7 @@ export async function addWorkerAction(_: WorkerState, form: FormData): Promise<W
       name: String(form.get("name") ?? ""),
       phone: String(form.get("phone") ?? ""),
       pin: String(form.get("pin") ?? ""),
+      payRateCents: parsePayRate(String(form.get("payRate") ?? "")),
     });
     revalidatePath("/settings/workers");
     return { name: worker.name, link: await linkFor(token) };
@@ -50,6 +53,18 @@ export async function setPinAction(workerId: string, _: WorkerState, form: FormD
   } catch (e) {
     return failed(e);
   }
+}
+
+export async function setPayRateAction(workerId: string, _: WorkerState, form: FormData): Promise<WorkerState> {
+  const actor = await requirePermission("pay.manage");
+  try {
+    await setWorkerPayRate(actor, workerId, parsePayRate(String(form.get("payRate") ?? "")));
+  } catch (e) {
+    return failed(e);
+  }
+  revalidatePath("/settings/workers");
+  revalidatePath(`/settings/workers/${workerId}`);
+  return { saved: true };
 }
 
 export async function setActiveAction(workerId: string, active: boolean): Promise<void> {

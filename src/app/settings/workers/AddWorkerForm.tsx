@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { addWorkerAction } from "@/modules/time/actions";
 import { LinkBox } from "./LinkBox";
 
-export function AddWorkerForm() {
+export function AddWorkerForm({ showPay }: { showPay: boolean }) {
   const [state, action, pending] = useActionState(addWorkerAction, {});
   return (
     <>
@@ -22,6 +22,12 @@ export function AddWorkerForm() {
             <label htmlFor="pin" className="required">4-digit PIN</label>
             <input id="pin" name="pin" inputMode="numeric" pattern="\d{4}" maxLength={4} required autoComplete="off" />
           </div>
+          {showPay && (
+            <div>
+              <label htmlFor="payRate">Pay rate ($ per hour)</label>
+              <input id="payRate" name="payRate" inputMode="decimal" placeholder="e.g. 45.50" autoComplete="off" />
+            </div>
+          )}
         </div>
         {state.error && <p className="error" role="alert">{state.error}</p>}
         <button className="primary" type="submit" disabled={pending}>Add worker</button>

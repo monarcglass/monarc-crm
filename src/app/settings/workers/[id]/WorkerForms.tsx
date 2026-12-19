@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { newLinkAction, setPinAction } from "@/modules/time/actions";
+import { newLinkAction, setPayRateAction, setPinAction } from "@/modules/time/actions";
 import { LinkBox } from "../LinkBox";
 
 export function NewLinkForm({ workerId }: { workerId: string }) {
@@ -25,6 +25,20 @@ export function PinForm({ workerId }: { workerId: string }) {
       {state.error && <p className="error" role="alert">{state.error}</p>}
       {state.saved && <p className="ok" role="status">PIN changed.</p>}
       <button className="primary" type="submit" disabled={pending}>Change PIN</button>
+    </form>
+  );
+}
+
+export function PayRateForm({ workerId, current }: { workerId: string; current: string }) {
+  const [state, action, pending] = useActionState(setPayRateAction.bind(null, workerId), {});
+  return (
+    <form action={action}>
+      <label htmlFor="payRate">Pay rate ($ per hour)</label>
+      <input id="payRate" name="payRate" inputMode="decimal" defaultValue={current} placeholder="e.g. 45.50"
+        autoComplete="off" style={{ maxWidth: 160 }} />
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      {state.saved && <p className="ok" role="status">Pay rate saved.</p>}
+      <button className="primary" type="submit" disabled={pending}>Save pay rate</button>
     </form>
   );
 }

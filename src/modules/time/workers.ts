@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import type { User, Worker } from "@prisma/client";
 import { db } from "@/lib/db";
 import { can } from "@/modules/auth/permissions";
+import { parseAudToCents } from "@/lib/money";
 
 // Workers clock on from a personal link plus a 4-digit PIN, with no CRM login.
 // Only a hash of the link's secret is stored: the office sees a link once, when it is made.
@@ -13,6 +14,20 @@ type Actor = Pick<User, "id" | "role">;
 
 export const canViewTime = (actor: Pick<User, "role">) => can(actor.role, "time.view");
 export const canManageTime = (actor: Pick<User, "role">) => can(actor.role, "time.manage");
+/** Pay rates and labour cost: the director only. */
+export const canManagePay = (actor: Pick<User, "role">) => can(actor.role, "pay.manage");
+
+export const MAX_PAY_RATE_CENTS = 50_000; // $500 an hour
+
+/** Reads "45", "45.50" or "$45.50" (per hour) as cents. Blank means no rate. */
+export function parsePayRate(input: string): number | null {
+  const cents = parseAudToCents(input);
+  if (cents === null) return null;
+  if (Number.isNaN(cents) || cents <= 0 || cents > MAX_PAY_RATE_CENTS) {
+    throw new TimeError("Enter the pay rate in dollars per hour, e.g. 45.50.");
+  }
+  return cents;
+}
 
 function requireManage(actor: Actor) {
   if (!canManageTime(actor)) throw new TimeError("You cannot manage workers or correct time.");
@@ -42,15 +57,17 @@ const hashPin = (pin: string) => bcrypt.hash(cleanPin(pin), 10);
 
 export async function addWorker(
   actor: Actor,
-  input: { name: string; phone?: string | null; pin: string },
+  input: { name: string; phone?: string | null; pin: string; payRateCents?: number | null },
 ): Promise<{ worker: Worker; token: string }> {
   requireManage(actor);
+  const payRateCents = input.payRateCents ?? null;
+  if (payRateCents !== null && !canManagePay(actor)) throw new TimeError("Only the director can set pay rates.");
   const name = input.name.trim().slice(0, 100);
   if (!name) throw new TimeError("Enter the worker's name.");
   const phone = input.phone?.trim().slice(0, 40) || null;
   const pinHash = await hashPin(input.pin);
   const { token, linkTokenHash } = newToken();
-  const worker = await db.worker.create({ data: { name, phone, pinHash, linkTokenHash } });
+  const worker = await db.worker.create({ data: { name, phone, pinHash, linkTokenHash, payRateCents } });
   return { worker, token };
 }
 
@@ -69,6 +86,24 @@ export async function setWorkerPin(actor: Actor, workerId: string, pin: string):
     where: { id: workerId },
     data: { pinHash: await hashPin(pin), failedPins: 0, lockedUntil: null },
   });
+}
+
+/**
+ * Sets a worker's hourly rate. It applies to time clocked off from now on; past entries keep
+ * the rate they closed with, except entries that had no rate yet, which take this one.
+ */
+export async function setWorkerPayRate(actor: Actor, workerId: string, payRateCents: number | null): Promise<void> {
+  if (!canManagePay(actor)) throw new TimeError("Only the director can change pay rates.");
+  if (payRateCents !== null && (!Number.isInteger(payRateCents) || payRateCents <= 0 || payRateCents > MAX_PAY_RATE_CENTS)) {
+    throw new TimeError("Enter the pay rate in dollars per hour, e.g. 45.50.");
+  }
+  await db.$transaction([
+    db.worker.update({ where: { id: workerId }, data: { payRateCents } }),
+    ...(payRateCents === null ? [] : [db.timeEntry.updateMany({
+      where: { workerId, payRateCents: null, clockOffAt: { not: null } },
+      data: { payRateCents },
+    })]),
+  ]);
 }
 
 /** A worker who has left can no longer clock on or off; their past time stays. */

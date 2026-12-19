@@ -4,12 +4,14 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Job, User } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
-  addWorker, LOCK_MINUTES, MAX_TRIES, newWorkerLink, setWorkerActive, setWorkerPin, TimeError, workerByToken,
+  addWorker, parsePayRate, setWorkerPayRate, LOCK_MINUTES, MAX_TRIES, newWorkerLink, setWorkerActive, setWorkerPin, TimeError, workerByToken,
 } from "@/modules/time/workers";
 import { clockOff, clockOn, openJobsForClock, parseBreakMinutes } from "@/modules/time/clock";
-import { correctEntry, minutesOnJob, weekTimesheet, workedMinutes } from "@/modules/time/timesheets";
+import {
+  correctEntry, entryCostCents, labourCostOnJob, minutesOnJob, weekTimesheet, workedMinutes,
+} from "@/modules/time/timesheets";
 import { formatHours, fromSydney, mondayOf, sydneyDate, toSydneyInput, weekRange } from "@/modules/time/sydney";
-import { can } from "@/modules/auth/permissions";
+import { can, ROLES } from "@/modules/auth/permissions";
 import { createTestJob, createTestUser, resetDatabase } from "../helpers/db";
 
 const at = (local: string) => fromSydney(local)!;
@@ -133,7 +135,8 @@ describe("timesheets", () => {
     await clockOff(token, "4821", 0, at("2027-03-08T01:30"));
     const week = await weekTimesheet(director, "2027-03-01");
     expect(week.entries).toHaveLength(2);
-    expect(week.totals).toEqual([{ workerId, name: "Wes Worker", minutes: 720, open: false }]);
+    // No pay rate set: the hours count, and the director is told some time has no cost yet.
+    expect(week.totals).toEqual([{ workerId, name: "Wes Worker", minutes: 720, open: false, costCents: 0, unpriced: true }]);
   });
 
   it("accounts can see timesheets; sales cannot", async () => {
@@ -167,6 +170,73 @@ describe("timesheets", () => {
     await expect(correctEntry(director, entry.id, {
       jobId: job.id, clockOnAt: at("2027-03-01T07:00"), clockOffAt: at("2027-03-02T10:00"), breakMinutes: 0,
     }, NEXT_DAY)).rejects.toThrow("future");
+  });
+});
+
+describe("pay rates: the director only", () => {
+  const day = async (date: string, breakMinutes = 30) => {
+    await clockOn(token, "4821", job.id, at(`${date}T07:00`));
+    return clockOff(token, "4821", breakMinutes, at(`${date}T15:30`)); // 8.00 h
+  };
+
+  it("only the director role can see or change pay", () => {
+    expect(ROLES.filter((r) => can(r, "pay.manage"))).toEqual(["DIRECTOR"]);
+  });
+
+  it("costs time at the rate the worker had when they clocked off", async () => {
+    await setWorkerPayRate(director, workerId, 4550);
+    const entry = await day("2027-03-01");
+    expect(entry.payRateCents).toBe(4550);
+    expect(entryCostCents(entry)).toBe(36_400); // 8 h × $45.50
+    expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 36_400, unpricedMinutes: 0 });
+  });
+
+  it("a new rate does not change time already costed", async () => {
+    await setWorkerPayRate(director, workerId, 4000);
+    await day("2027-03-01");
+    await setWorkerPayRate(director, workerId, 5000);
+    await day("2027-03-02");
+    expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 32_000 + 40_000, unpricedMinutes: 0 });
+  });
+
+  it("time worked before any rate was set takes the first rate", async () => {
+    await day("2027-03-01");
+    expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 0, unpricedMinutes: 480 });
+    await setWorkerPayRate(director, workerId, 4000);
+    expect(await labourCostOnJob(director, job.id)).toEqual({ costCents: 32_000, unpricedMinutes: 0 });
+  });
+
+  it("the director sees costs on the timesheet", async () => {
+    await setWorkerPayRate(director, workerId, 4550);
+    await day("2027-03-01");
+    const week = await weekTimesheet(director, "2027-03-01");
+    expect(week.showPay).toBe(true);
+    expect(week.totals[0]).toMatchObject({ minutes: 480, costCents: 36_400, unpriced: false });
+  });
+
+  it("accounts gets hours but no rate or cost", async () => {
+    await setWorkerPayRate(director, workerId, 4550);
+    await day("2027-03-01");
+    const week = await weekTimesheet(accounts, "2027-03-01");
+    expect(week.showPay).toBe(false);
+    expect(week.totals[0]).toMatchObject({ minutes: 480, costCents: null });
+    expect(week.entries[0].costCents).toBeNull();
+    expect(JSON.stringify(week)).not.toContain("payRate");
+    expect(JSON.stringify(week)).not.toContain("4550");
+    expect(await labourCostOnJob(accounts, job.id)).toBeNull();
+    expect(await labourCostOnJob(sales, job.id)).toBeNull();
+  });
+
+  it("accounts and sales cannot change a pay rate", async () => {
+    for (const u of [accounts, sales]) await expect(setWorkerPayRate(u, workerId, 9900)).rejects.toThrow(TimeError);
+    expect((await db.worker.findUniqueOrThrow({ where: { id: workerId } })).payRateCents).toBeNull();
+  });
+
+  it("reads rates in dollars per hour", () => {
+    expect(parsePayRate("45.50")).toBe(4550);
+    expect(parsePayRate("$38")).toBe(3800);
+    expect(parsePayRate(" ")).toBeNull();
+    for (const bad of ["0", "-5", "abc", "45.555", "501"]) expect(() => parsePayRate(bad)).toThrow(TimeError);
   });
 });
 

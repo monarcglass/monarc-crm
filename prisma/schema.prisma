@@ -329,6 +329,8 @@ model Worker {
   pinHash       String
   failedPins    Int         @default(0)
   lockedUntil   DateTime? // set after too many wrong PINs
+  // AUD per hour, in cents. Only the director sees or changes it (pay.manage).
+  payRateCents  Int?
   active        Boolean     @default(true)
   timeEntries   TimeEntry[]
   createdAt     DateTime    @default(now())
@@ -345,6 +347,9 @@ model TimeEntry {
   clockOnAt    DateTime
   clockOffAt   DateTime?
   breakMinutes Int       @default(0)
+  // The worker's pay rate (cents per hour) when the entry closed, so later rate changes
+  // do not change past costs. Empty if no rate was set yet.
+  payRateCents Int?
   // Who last corrected this entry in the office, and when.
   editedById   String?
   editedBy     User?     @relation(fields: [editedById], references: [id])

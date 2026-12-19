@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/modules/auth/session";
-import { getWorker } from "@/modules/time/workers";
+import { canManagePay, getWorker } from "@/modules/time/workers";
+import { formatAud } from "@/lib/money";
 import { setActiveAction } from "@/modules/time/actions";
 import { formatDate } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
-import { NewLinkForm, PinForm } from "./WorkerForms";
+import { NewLinkForm, PayRateForm, PinForm } from "./WorkerForms";
 
 export default async function WorkerPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("time.manage");
@@ -28,6 +29,21 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
             )}
           </dl>
         </div>
+        {canManagePay(user) && (
+          <>
+            <h2>Pay rate</h2>
+            <div className="card">
+              <p style={{ marginTop: 0 }} data-testid="pay-rate">
+                {worker.payRateCents ? `${formatAud(worker.payRateCents)} per hour` : "No pay rate set."}
+              </p>
+              <p className="muted small">
+                Only the director sees this. A new rate costs time clocked off from now on; earlier time keeps
+                the rate it was worked at (time with no rate yet takes the new one).
+              </p>
+              <PayRateForm workerId={worker.id} current={worker.payRateCents ? (worker.payRateCents / 100).toFixed(2) : ""} />
+            </div>
+          </>
+        )}
         {worker.active && (
           <>
             <h2>Link</h2>
